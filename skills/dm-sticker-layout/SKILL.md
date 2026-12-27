@@ -2,7 +2,6 @@
 name: dm-sticker-layout
 description: Turn a folder of sticker PNGs into dm Foto Freiform Sticker sheets. Use for requests to create sticker sheets, see what fits at a given size, spread designs across a set number of sheets, export transparent print PNGs, or upload and align them in dm Foto.
 license: MIT
-compatibility: Requires local file and command access and Python 3.9 or later. First-time dependency setup needs internet access. Upload and alignment require Playwright Chromium and access to foto.dm.de.
 ---
 
 # dm Foto sticker sheets

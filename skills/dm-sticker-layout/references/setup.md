@@ -1,5 +1,7 @@
 # Setup and commands
 
+Requires local file and command access and Python 3.9 or later. First-time dependency setup and dm Foto uploads need internet access.
+
 Use the directory containing `SKILL.md` as the skill path. In these examples, replace `SKILL_DIR`, `INPUT` and `OUTPUT` with the actual paths and quote paths with spaces. Keep the environment, output and browser profile in a writable location outside the skill directory.
 
 ## Pack and render
