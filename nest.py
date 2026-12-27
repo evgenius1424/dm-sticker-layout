@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Nest sticker PNGs on one dm Freiform Sticker sheet; find the LARGEST short side that fits.
 
-  .venv/bin/python nest.py FOLDER_OR_PNGS... [--border 3] [--gap 2] [--smooth 2]
-        [--sheet 170x126] [--angles 0,90,180,270,15,...] [--short MM] [--out DIR]
+  python nest.py FOLDER_OR_PNGS... [--border 4] [--gap 4] [--smooth 4]
+        [--sheet 126x170] [--angles 0,90,180,270] [--short MM] [--out DIR]
 
-Default: upright only (angle 0). Then a rotation search runs too; rotation is
-recommended only when it grows the short side by >= --min-gain (default 3 %).
---short MM skips the search and lays out every sticker at that short side.
-Writes layout.json + preview.png into --out and prints a table. Units: mm,
-origin = top-left of the 170x126 trimmed page, angle = degrees clockwise.
+Footprint = artwork dilated by --border, closed by --smooth, with --gap mm between cut lines.
+Upright is tried first, then the rotations in --angles; rotation is recommended only when it grows
+the short side by >= --min-gain (default 3 %). --short MM skips the search and lays out every
+sticker at that short side. Writes layout.json + preview.png into --out. Units: mm, origin =
+top-left of the trimmed page, angle = degrees clockwise.
 """
 import argparse, json, os, random, sys, time
 import numpy as np

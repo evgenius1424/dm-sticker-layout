@@ -24,4 +24,4 @@ Sheet: **126 × 170 mm Hochformat** (product 5247 `portrait`; Querformat 170 × 
 5. **Verify.** One `preview_snapshot` with image. Done when every sticker is complete, each has its own magenta line, no two lines touch, and every line is inside the page. A touching pair → redo from step 2 with `--gap` +1.
 6. **Hand over.** Report layout, sheets, price, and that the cart may already hold items. The user presses *In den Warenkorb*.
 
-Why the recipe is shaped this way, and editor quirks: [editor-notes.md](editor-notes.md), read when a step misbehaves.
+Why the recipe is shaped this way, and editor quirks: [docs/editor-notes.md](docs/editor-notes.md), read when a step misbehaves.

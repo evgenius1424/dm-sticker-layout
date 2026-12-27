@@ -1,19 +1,39 @@
 # dm-sticker-layout
 
-Claude Code skill: a folder of sticker PNGs → a finished dm Foto "Freiform Sticker" page (foto.dm.de).
+Turn a folder of sticker PNGs into one finished [dm Foto](https://foto.dm.de) "Freiform Sticker" page (product 5247).
 
-`nest.py` packs the stickers onto one 126 × 170 mm sheet, `compose.py` renders them into one transparent page image with bleed, and the dm editor turns it into one cut line per sticker. `SKILL.md` is the agent-facing recipe.
+dm cuts a line around every opaque island of the image you upload. So the job is: pack the stickers onto one sheet so the cut lines never touch, render that as a single transparent page image, and hand it to dm's editor as one photo.
+
+| Step | Tool | Result |
+|---|---|---|
+| Pack | `nest.py` | `layout.json` + `preview.png`: the largest size at which every sticker fits one 126 × 170 mm sheet (rotations 0/90/180/270) |
+| Render | `compose.py` | `page.png`: one transparent 132 × 176 mm image (sheet + 3 mm bleed), 300 dpi |
+| Place | `editor.js` | scripted dm editor: one frame stretched over the bleed page, uncropped |
+
+## Use
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python nest.py ~/Stickers --out out
+.venv/bin/python compose.py out/layout.json out/page.png
+```
+
+Then upload `page.png` in the dm editor (Hochformat) and stretch it over the page. Steps and the browser helpers: [SKILL.md](SKILL.md) (written for an AI agent driving a browser, readable as a manual checklist) and [docs/editor-notes.md](docs/editor-notes.md).
+
+Rules the pipeline keeps: every sticker shows its complete original artwork (no crop, mask or filter), and no two cut lines touch (`--border`/`--gap`/`--smooth` default to 4 mm).
 
 ## Goal
 
-Stop clicking the dm UI. Today the editor step is scripted browser automation (`editor.js`). Target: create the dm project, upload the page image and get the cart-ready project straight from dm's web API (`wci.photoprintit.com/wci/api`, product 5247, `portrait`), with the browser only for the final *In den Warenkorb*.
+Stop clicking the dm UI: create the project, upload the page image and get a cart-ready project straight from dm's web API, leaving only *In den Warenkorb* to the user.
 
-## Status
-
-- [x] nest → compose → editor via scripted browser (verified: 7 stickers, 7 cut lines, no crop)
+- [x] pack → render → editor via scripted browser (verified: 7 stickers, 7 cut lines, no crop)
 - [ ] `editor.js` helpers run end to end
-- [ ] API route: session, photo upload, project save without the editor UI
+- [ ] API route without the editor UI
 
-## Install as a skill
+## Agent use
 
-`ln -s "$PWD" ~/.claude/skills/dm-sticker-layout`, then `python3 -m venv .venv && .venv/bin/pip install numpy scipy pillow`.
+`SKILL.md` follows the skill-folder convention: symlink or copy this folder into your agent's skills directory (for Claude Code, `~/.claude/skills/dm-sticker-layout`).
+
+## License
+
+MIT. Not affiliated with dm-drogerie markt or CEWE.
