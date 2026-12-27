@@ -7,8 +7,10 @@ Turn a folder of PNGs into **dm Foto sticker sheets**. Choose a sticker size or 
 Requires Node.js 22.20+ for the installer. Run this once and select your assistant when prompted.
 
 ```sh
-npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g
+npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit
 ```
+
+If the installer offers `find-skills`, choose **No**. It is an optional add-on from the installer.
 
 Then ask your assistant:
 
