@@ -32,7 +32,7 @@ Stop clicking the dm UI: create the project, upload the page image and get a car
 
 ## Agent use
 
-`SKILL.md` follows the skill-folder convention: symlink or copy this folder into your agent's skills directory (for Claude Code, `~/.claude/skills/dm-sticker-layout`).
+`SKILL.md` follows the skill-folder convention: symlink or copy this folder into your agent's skills directory.
 
 ## License
 
