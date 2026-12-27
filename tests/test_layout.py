@@ -1,0 +1,85 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class LayoutTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.art = self.root / "sticker PNGs"
+        self.art.mkdir()
+        self.out = self.root / "output"
+        for index in range(3):
+            shape = Image.new("RGBA", (90, 110))
+            ImageDraw.Draw(shape).rectangle((10, 10, 79, 99), fill="red")
+            shape.save(self.art / f"sticker-{index}.png")
+
+    def command(self, script, *args, success=True):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / script), *map(str, args)],
+            capture_output=True, text=True, cwd=self.root, timeout=30,
+        )
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result
+
+    def pack(self, *args, success=True):
+        return self.command(
+            "nest.py", self.art, "--sheet", "110x110", "--out", self.out, *args, success=success,
+        )
+
+    def read(self, path):
+        return json.loads((self.out / path).read_text(encoding="utf-8"))
+
+    def test_one_sheet_keeps_40mm_and_reports_leftovers(self):
+        self.pack("--pages", 1)
+        layout = self.read("layout.json")
+        self.assertEqual(layout["short_mm"], 40)
+        self.assertEqual(len(layout["stickers"]), 2)
+        names = {p["name"] for p in layout["stickers"]}
+        names.update(Path(path).name for path in layout["unplaced"])
+        self.assertEqual(names, {p.name for p in self.art.iterdir()})
+        self.command("compose.py", self.out / "layout.json")
+        with Image.open(self.out / "page.png") as page:
+            self.assertEqual(page.mode, "RGBA")
+            self.assertEqual(page.size, (1370, 1370))
+            self.assertEqual(page.getpixel((0, 0))[3], 0)
+
+    def test_auto_pages_and_explicit_two_pages_cover_every_input(self):
+        for args in [(), ("--pages", 2)]:
+            with self.subTest(args=args):
+                self.pack(*args)
+                manifest = self.read("manifest.json")
+                self.assertEqual(manifest["short_mm"], 40)
+                self.assertEqual(len(manifest["sheets"]), 2)
+                self.assertEqual(manifest["unplaced"], [])
+                placements = [p for path in manifest["sheets"] for p in self.read(path)["stickers"]]
+                self.assertCountEqual([p["name"] for p in placements], [p.name for p in self.art.iterdir()])
+                self.command("compose.py", self.out / "manifest.json")
+                self.assertEqual(len(list(self.out.glob("sheet-*/*.png"))), 4)
+
+    def test_maximize_size_can_fit_every_input_on_one_sheet(self):
+        self.pack("--maximize-size", "--angles", 0)
+        layout = self.read("layout.json")
+        self.assertLess(layout["short_mm"], 40)
+        self.assertEqual(len(layout["stickers"]), 3)
+        self.assertEqual(layout["unplaced"], [])
+        self.assertTrue(all(p["angle"] == 0 for p in layout["stickers"]))
+
+    def test_fully_transparent_input_fails_with_filename(self):
+        Image.new("RGBA", (30, 30)).save(self.art / "empty.png")
+        result = self.pack(success=False)
+        self.assertIn("empty.png: no visible artwork", result.stderr)
+        self.assertFalse(self.out.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

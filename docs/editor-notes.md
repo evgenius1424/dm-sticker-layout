@@ -1,11 +1,16 @@
-# dm editor: why the recipe looks like this
+# dm Foto editor checklist
 
-- dm builds each cut path from the image alpha, so one composite page image yields the same cut lines as placing stickers one by one (verified: 7 stickers, 7 lines) at ~12 tool calls instead of ~4 per sticker.
-- The frame snaps to the bleed edge; the composite carries the bleed, so image and frame map 1:1.
-- A move re-snaps and resizes the frame, which crops the image; corner drags keep frame, image and crop in step (anchored at the opposite corner). Edge drags under ~12 px are ignored.
-- Replacing a frame's photo, or resizing it, can leave Zoomstufe above 1, which crops the edges.
-- *Rahmen* and *Masken* in *Fotooptionen* apply decoration on a stray click.
-- Clicking a thumbnail while a frame is selected replaces that frame's photo; click grey area first to deselect.
-- Handles are `rect.hit-area` SVG nodes that react to synthetic pointer events only (`editor.js`); `preview_act drag` cannot reach them.
-- `preview_snapshot` returns ~20 KB of console/network/tree text; `preview_evaluate` returns only what you ask for.
-- Uploads persist in the dm session; clear test uploads with *Fotos → Entfernen* when asked.
+Use this checklist for [Freiform Sticker](https://foto.dm.de/fotogeschenke/konfigurator.html#/configure;productId=5247). Each distinct sheet PNG goes into a separate project. The configurator’s **Anzahl** control orders copies of the same design. A desktop-width browser gives the frame handles and crop controls room to stay visible.
+
+1. Choose **Ausrichtung → Hochformat** (126 × 170 mm) or **Querformat** (170 × 126 mm). The configurator can open in landscape. Confirm the choice before **Jetzt gestalten**.
+2. Open **Fotos**, then **Fotos hinzufügen** or the add-photos toolbar button. Upload the transparent sheet PNG and wait for its thumbnail. If using a browser driver, scope the upload to the active file input. The populated toolbar and empty-panel placeholders can each expose one. On the populated panel, use `.panel-toolbar-button.ed-cw-file-select input[type=file]` if this selector still matches the active uploader. Dismiss the first-upload **Ok** tip if it overlays controls.
+3. Start with a blank project. Click **Fotofläche** (tooltip **Leere Fotofläche hinzufügen**), then click the exact uploaded thumbnail while the empty frame is selected. Thumbnail clicks replace the selected frame’s image. Click the grey workspace first when you need to deselect an unrelated frame.
+4. Resize with corner handles. Grow from the bottom right first, align the top-left corner to the bleed boundary, then bring the bottom-right corner to the opposite bleed edge. The editor snaps the frame and can ignore very short drags. Moving the whole frame can re-snap and resize it. The white trim is inside the bleed. Use the actual frame and bleed positions on screen because browser size, header and panel changes move both.
+5. On the selected frame, open **Vergrößern, Ausschnitt wählen**. Set **Zoomstufe einstellen** to its minimum (focus the slider and press **Home**), then choose **Übernehmen und Modus verlassen**. Inserting, replacing or resizing a photo can leave its zoom above minimum. The **Fotooptionen** sidebar can open during the crop step. Leave **Masken**, **Rahmen**, **Filter** and other decorations alone. A small difference between image and frame bounds can remain from snapping and export rounding. Check the artwork as well as the geometry.
+6. Wait for the magenta contours. Check that the entire motif is visible, the intended contour count matches, paths are separate, and each contour stays inside the white trimmed area. Transparent islands may produce multiple paths and closely spaced artwork may receive a merged contour. Repack with more spacing if the vendor merges neighboring designs. Keep **In den Warenkorb** for the user.
+
+## Optional browser-console helper
+
+Paste [editor.js](../editor.js) into the editor’s console after the upload, then call `dmSticker.place("sheet-01.png")` and `await dmSticker.fitBleed()`. The helper uses current SVG geometry and pointer events on the editor’s handles. Generic element drags can miss these handles. After a reload, paste the helper again. If it reports a missing element or the frame misses the bleed, follow the visible controls in steps 3–4. Keep the panel and viewport stable during the resize.
+
+After resetting the crop in step 5, `dmSticker.inspect()` reports the bleed, selected frame, visible photo geometry and number of magenta SVG subpaths. Complete the visual check in step 6 as well. Uploads can persist within the same browser session, so use unique filenames and a fresh project for each design. Use **Fotos → Entfernen** only if asked to remove an upload.

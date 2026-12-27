@@ -1,27 +1,13 @@
 ---
 name: dm-sticker-layout
-description: Sticker folder → finished dm Foto "Freiform Sticker" page (foto.dm.de). Nest the PNGs, compose one page image, build it in the dm editor. Use when the user points at a folder of stickers to print at dm, asks what fits on a sheet, or wants stickers placed in the dm editor.
+description: Pack sticker PNGs at a fixed physical size onto dm Foto Freiform Sticker sheets. Use for questions about how many stickers fit, arranging a folder across one or more sheets, exporting transparent print PNGs, or placing them in the dm Foto editor.
 ---
 
-# dm Freiform Sticker: folder → finished page
+# dm Foto sticker sheets
 
-Sheet: **126 × 170 mm Hochformat** (product 5247 `portrait`; Querformat 170 × 126 only on request), 3 mm bleed, 300 dpi, 2.95 € per sheet. dm cuts a magenta line around each opaque island of the uploaded image, 3–5 mm outside the artwork.
+1. **Resolve the job.** Use the supplied PNGs or folder. Default to a **40 mm short side per sticker**, measured across the visible artwork before rotation. Preserve each design’s aspect ratio and use 126 × 170 mm portrait sheets unless requested otherwise. With no sheet count, fit the batch across as few sheets as the search finds. A requested count sets the number of nonempty sheets and caps capacity. Keep the requested size and report any designs left over. Use `--maximize-size` only when the user asks to resize the batch to fill a fixed number of sheets.
+2. **Pack and render.** Install [requirements.txt](requirements.txt) into a Python virtual environment. From this skill folder, run `python nest.py INPUT --short 40 --out OUTPUT` with that environment’s Python. Add `--pages N` for a sheet count, `--sheet 170x126` for landscape, or `--angles 0` to keep every design upright. Compose with `python compose.py OUTPUT/layout.json` for one sheet or `python compose.py OUTPUT/manifest.json` for several. Use a fresh output directory for each run. See the [README](README.md) for executable examples.
+3. **Check the output.** Review every `preview.png` against its input designs and check the `unplaced` list in the layout or manifest. Confirm that complete motifs fit inside trim and have distinct estimated cut lines. Hand over the transparent page PNGs. The magenta outlines in previews are guides. If artwork has a solid background or stray detached pixels, call out any unwanted contours. Preserve visible artwork and ask before removing backgrounds or changing designs.
+4. **For dm editor placement**, follow the [editor checklist](docs/editor-notes.md) for each sheet. Match the orientation, use one empty photo frame, stretch from its corners, reset **Zoomstufe** to minimum, and visually verify every magenta cut contour after the editor finishes processing. If the editor joins contours, increase `--gap` or `--border` and repack at the same size, then report any capacity change. Leave the cart and checkout to the user.
 
-**Complete artwork:** every sticker shows its entire original image, uncropped, unmasked, unframed, unfiltered. A cropped sticker is a failed run.
-
-## Run
-
-1. **Setup (once).** `python3 -m venv .venv && .venv/bin/pip install numpy scipy pillow` in this skill's folder.
-2. **Nest.** `.venv/bin/python nest.py FOLDER --out OUT` → `OUT/layout.json`, `OUT/preview.png`: the largest short side at which every PNG fits one sheet (rotations 0/90/180/270; `--short N` fixes the size; several sheets → split the folder). Done when the preview shows no two magenta lines touching.
-3. **Compose.** `.venv/bin/python compose.py OUT/layout.json OUT/page.png` → one transparent 132 × 176 mm PNG (sheet + bleed). Done when you have opened it and every sticker is whole.
-4. **Build in the editor** (preview browser; `preview_status` first; drive with `preview_evaluate`, one `preview_snapshot` in step 5). Paste `editor.js` once the editor is open (a reload loses it).
-   1. `preview_navigate` to `https://foto.dm.de/fotogeschenke/konfigurator.html#/configure;productId=5247`; *Ausrichtung* = **Hochformat**; *Jetzt gestalten*. Re-read coordinates with `getBoundingClientRect` (dm's header can offset the page by 92 px).
-   2. `__panel('Fotos')`; `preview_act upload` `page.png` on `input[type=file] >> nth=0`; wait until its thumbnail exists.
-   3. `__addFrame()`, `__thumb('page.png')`. Done when the new frame is selected and uncropped.
-   4. `await __fitBleed([x,y,w,h])` with the page `img` box incl. bleed (≈ `[654,87,452,602]` at 1280 × 800). Never move the frame.
-   5. *Vergrößern, Ausschnitt wählen* → `Home` on the **Zoomstufe** slider → ✓. Done when `__check()` shows image box = page box.
-   If a helper finds nothing, take one snapshot and click by coordinates; the helpers are not yet run end to end.
-5. **Verify.** One `preview_snapshot` with image. Done when every sticker is complete, each has its own magenta line, no two lines touch, and every line is inside the page. A touching pair → redo from step 2 with `--gap` +1.
-6. **Hand over.** Report layout, sheets, price, and that the cart may already hold items. The user presses *In den Warenkorb*.
-
-Why the recipe is shaped this way, and editor quirks: [docs/editor-notes.md](docs/editor-notes.md), read when a step misbehaves.
+Report the artwork size, sheet count, number placed and any unplaced filenames. Quote a price only from the current configurator.

@@ -1,39 +1,45 @@
-# dm-sticker-layout
+# dm Sticker Layout
 
-Turn a folder of sticker PNGs into one finished [dm Foto](https://foto.dm.de) "Freiform Sticker" page (product 5247).
+Pack transparent PNG designs onto **dm Foto Freiform Sticker** sheets at a predictable print size. Start with a **40 mm short side per design**, set a sheet count if you have one, and get one transparent upload PNG per sheet.
 
-dm cuts a line around every opaque island of the image you upload. So the job is: pack the stickers onto one sheet so the cut lines never touch, render that as a single transparent page image, and hand it to dm's editor as one photo.
+- **Fit more at the same size.** The packer uses artwork silhouettes, accounts for estimated cut borders and spacing, and tries rotations when they improve capacity.
+- **See exactly what fits.** Each sheet has a layout and a visual cut preview. A sheet limit produces an explicit list of any designs left over.
+- **Prepare files locally.** The Python tools work from a terminal. [SKILL.md](SKILL.md) gives any compatible assistant the same workflow. The [dm editor checklist](docs/editor-notes.md) covers placement and the final cut check.
 
-| Step | Tool | Result |
-|---|---|---|
-| Pack | `nest.py` | `layout.json` + `preview.png`: the largest size at which every sticker fits one 126 × 170 mm sheet (rotations 0/90/180/270) |
-| Render | `compose.py` | `page.png`: one transparent 132 × 176 mm image (sheet + 3 mm bleed), 300 dpi |
-| Place | `editor.js` | scripted dm editor: one frame stretched over the bleed page, uncropped |
+## Quick start
 
-## Use
+Requires Python 3.9 or later. Activate your virtual environment before running the examples. On Windows, use `.venv\Scripts\activate` in Command Prompt or `.venv\Scripts\Activate.ps1` in PowerShell.
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python nest.py ~/Stickers --out out
-.venv/bin/python compose.py out/layout.json out/page.png
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python nest.py ~/Downloads/Stickers --short 40 --pages 2 --out out-two
+python compose.py out-two/manifest.json
 ```
 
-Then upload `page.png` in the dm editor (Hochformat) and stretch it over the page. Steps and the browser helpers: [SKILL.md](SKILL.md) (written for an AI agent driving a browser, readable as a manual checklist) and [docs/editor-notes.md](docs/editor-notes.md).
+With two nonempty sheets, the upload files are `out-two/sheet-01/sheet-01.png` and `out-two/sheet-02/sheet-02.png`. Each directory also contains `preview.png` and `layout.json`. Whenever only one sheet is produced, compose `out-two/layout.json` to create `out-two/page.png`. Use a fresh output directory for each run, and keep the source PNGs in place until composition finishes.
 
-Rules the pipeline keeps: every sticker shows its complete original artwork (no crop, mask or filter), and no two cut lines touch (`--border`/`--gap`/`--smooth` default to 4 mm).
+| Goal | Options for `nest.py` |
+| --- | --- |
+| Fit as many designs as possible on one sheet at 4 cm | `--short 40 --pages 1` |
+| Fit all designs at 4 cm, adding sheets as needed | Omit `--pages` and `--short` |
+| Fit the full batch onto two sheets by changing the common size | `--maximize-size --pages 2` |
+| Keep designs upright | `--angles 0` |
+| Match the landscape editor | `--sheet 170x126` |
 
-## Goal
+Input folders are scanned for PNGs at the top level. You can also pass individual PNG paths or pass a file more than once for duplicates. The short side is the smaller dimension of the visible artwork’s bounding box, excluding transparent padding and edge pixels at or below 8/255 alpha outside that box. The search is heuristic, so a difficult layout may benefit from more `--tries` or a larger `--budget`.
 
-Stop clicking the dm UI: create the project, upload the page image and get a cart-ready project straight from dm's web API, leaving only *In den Warenkorb* to the user.
+Portrait output uses a 126 × 170 mm trimmed sheet, 3 mm bleed on each edge, and 300 dpi (1559 × 2079 px). The local contours are estimates. Check dm’s generated magenta paths after placement, particularly for artwork with disconnected details. Upload the transparent print PNGs, leaving the cut-guide previews for review.
 
-- [x] pack → render → editor via scripted browser (verified: 7 stickers, 7 cut lines, no crop)
-- [ ] `editor.js` helpers run end to end
-- [ ] API route without the editor UI
+## Use as a skill
 
-## Agent use
+Open [SKILL.md](SKILL.md) in any assistant with local file and command access, or install the entire folder as a skill using your assistant’s usual method. Use [editor.js](editor.js) optionally in the dm editor’s browser console.
 
-`SKILL.md` follows the skill-folder convention: symlink or copy this folder into your agent's skills directory.
+## Development
 
-## License
+```sh
+python -m unittest discover -s tests -v
+```
 
-MIT. Not affiliated with dm-drogerie markt or CEWE.
+MIT licensed. Independent of dm-drogerie markt and CEWE.
