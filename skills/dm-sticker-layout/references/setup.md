@@ -9,9 +9,9 @@ Use the directory containing `SKILL.md` as the skill path. In these examples, re
 Reuse a compatible virtual environment or create one with `python3 -m venv ENV` (on Windows, `py -3 -m venv ENV`). With the environment’s Python, install the dependencies once.
 
 ```sh
-python -m pip install -r SKILL_DIR/requirements.txt
-python SKILL_DIR/nest.py INPUT --out OUTPUT
-python SKILL_DIR/compose.py OUTPUT/layout.json
+python -m pip install -r SKILL_DIR/scripts/requirements.txt
+python SKILL_DIR/scripts/nest.py INPUT --out OUTPUT
+python SKILL_DIR/scripts/compose.py OUTPUT/layout.json
 ```
 
 For multiple sheets, pass `OUTPUT/manifest.json` to the composer instead. It writes one upload PNG into each sheet directory. With one sheet, the composer writes `OUTPUT/page.png`. Use a fresh output directory for each run. Keep the input PNGs in place until rendering finishes.
@@ -29,8 +29,8 @@ Read `unplaced` from the generated layout or manifest to identify overflow. The 
 For **Express Freiform**, the observed landscape editor has approximately 152.125 × 100.987 mm trim and 2 mm bleed per side. Verify the current editor geometry before relying on these values. Pack and render with matching dimensions and bleed, for example:
 
 ```sh
-python SKILL_DIR/nest.py INPUT --sheet 152.125x100.987 --pages 2 --out OUTPUT
-python SKILL_DIR/compose.py OUTPUT/manifest.json --bleed 2
+python SKILL_DIR/scripts/nest.py INPUT --sheet 152.125x100.987 --pages 2 --out OUTPUT
+python SKILL_DIR/scripts/compose.py OUTPUT/manifest.json --bleed 2
 ```
 
 Choose the page count based on the request. With a fixed page count, check for unplaced designs; do not silently shrink them. Each different sheet needs its own Express project.
@@ -42,9 +42,9 @@ Install the browser dependency with the same environment’s Python when needed.
 ```sh
 python -m pip install "playwright>=1.48"
 python -m playwright install chromium
-python SKILL_DIR/align_dm.py OUTPUT/manifest.json --profile OUTPUT/dm-browser
+python SKILL_DIR/scripts/align_dm.py OUTPUT/manifest.json --profile OUTPUT/dm-browser
 ```
 
-Use `OUTPUT/layout.json` for one sheet. The profile keeps the projects in a dedicated browser session. For an open review window, add `--show` and run the command in a background terminal session. The process stays open while the user reviews. Read `OUTPUT/dm-review.json` when placement finishes for project URLs, screenshots and review status. Use [editor checks](editor-notes.md) when the report flags a problem.
+Use `OUTPUT/layout.json` for one sheet. The profile keeps the projects in a dedicated browser session. For an open review window, add `--show` and run the command in a background terminal session. The process stays open while the user reviews. Read `OUTPUT/dm-review.json` when placement finishes for project URLs, screenshots and review status. Use [editor checks](editor.md) when the report flags a problem.
 
-The adapter targets standard Freiform; use the shared browser and [editor checklist](editor-notes.md) for Express and for requests that continue to [ordering](ordering.md). A project URL in the adapter report identifies the observed editor page and may require the same browser session to resume.
+The adapter targets standard Freiform; use the shared browser and [editor checklist](editor.md) for Express and for requests that continue to [ordering](ordering.md). A project URL in the adapter report identifies the observed editor page and may require the same browser session to resume.

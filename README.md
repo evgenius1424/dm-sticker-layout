@@ -1,16 +1,21 @@
-# dm-sticker-layout
+# dm Sticker Layout
 
-Pack PNG designs into transparent print sheets for [dm Foto Freiform Sticker](https://foto.dm.de/fotogeschenke/konfigurator.html#/configure;productId=5247).
+Turn a folder of PNGs into **dm Foto sticker sheets**. Choose a sticker size or sheet count, and ask the skill to upload and align the result when you’re ready.
+
+## Install
+
+Requires Node.js 22.20+ for the installer. Run this once and select your assistant when prompted.
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python nest.py ~/Stickers --short 40 --pages 1 --out out
-.venv/bin/python compose.py out/layout.json
+npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit
 ```
 
-Open `out/preview.png` to check estimated cut lines and read `out/layout.json` for any unplaced designs. Upload `out/page.png` as one photo in the dm editor. The PNG includes 3 mm bleed on each edge. Use `--maximize-size` to search for a common size that fits all designs.
+If the installer offers `find-skills`, choose **No**. It is an optional add-on from the installer.
 
-The [skill](SKILL.md) covers packing, editor placement, checkout, and Express self-print pickup codes. See [setup](docs/setup.md) for product-specific sheet sizes, multi-sheet output and optional Playwright alignment, and [ordering](docs/ordering.md) for standard and Express pickup.
+Then ask your assistant:
 
-MIT. Independent project for dm Foto.
+> Make sticker sheets from the PNGs in ~/Downloads/Stickers and show me what fits.
+
+Ask for Express self-printing to prepare an order for a dm photo terminal and retrieve its pickup code. The skill also supports standard Freiform pickup.
+
+[Skill](skills/dm-sticker-layout/SKILL.md) · [MIT license](skills/dm-sticker-layout/LICENSE)

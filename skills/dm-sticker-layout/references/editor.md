@@ -11,6 +11,6 @@ For standard-product unattended placement, start with [the terminal command](set
 
 ## Optional browser automation helper
 
-Paste [editor.js](../editor.js) into the editor page with the active browser’s JavaScript evaluation tool after upload, then call `dmSticker.place("sheet-01.png")` and `await dmSticker.fitBleed()`. The helper uses current SVG geometry and pointer events on the editor’s handles. Generic element drags can miss these handles. After a reload, paste the helper again. If it reports a missing element or the frame misses the bleed, follow the visible controls in steps 3–4. Keep the panel and viewport stable during the resize.
+Paste [editor.js](../scripts/editor.js) into the editor page with the active browser’s JavaScript evaluation tool after upload, then call `dmSticker.place("sheet-01.png")` and `await dmSticker.fitBleed()`. The helper uses current SVG geometry and pointer events on the editor’s handles. Generic element drags can miss these handles. After a reload, paste the helper again. If it reports a missing element or the frame misses the bleed, follow the visible controls in steps 3–4. Keep the panel and viewport stable during the resize.
 
 After resetting the crop in step 5, `dmSticker.inspect()` reports the bleed, selected frame, visible photo geometry and number of magenta SVG subpaths. Complete the visual check in step 6 as well. Uploads can persist within the same browser session, so use unique filenames and a fresh project for each design. Use **Fotos → Entfernen** only if asked to remove an upload.
