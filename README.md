@@ -1,13 +1,19 @@
 # dm Sticker Layout
 
-Turn a folder of PNGs into sticker sheets for **dm Foto**. Ask for a size or sheet count, and the skill works out what fits. It can also upload and align the sheets in dm Foto for you.
+Turn a folder of PNGs into **dm Foto sticker sheets**. Choose a sticker size or sheet count, and ask the skill to upload and align the result when you’re ready.
 
-**Install** by unzipping the download, naming the folder `dm-sticker-layout`, and adding the whole folder to your assistant’s skills. Your assistant needs access to local files and commands. [Download ZIP](https://github.com/evgenius1424/dm-sticker-layout/archive/refs/heads/main.zip)
+## Install
 
-**Then ask**
+Requires Node.js 22.20+ for the installer. Run this once and select your assistant when prompted.
 
-> I have a folder of stickers at ~/Downloads/Stickers. Make sticker sheets for me and show me what fits.
+```sh
+npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g
+```
 
-Add “upload and align them in dm Foto” when you want the projects prepared for review.
+Then ask your assistant:
 
-[Skill instructions](SKILL.md) · [Terminal guide](docs/usage.md) · [MIT license](LICENSE)
+> Make sticker sheets from the PNGs in ~/Downloads/Stickers and show me what fits.
+
+Add “upload and align them in dm Foto” when you want the finished projects opened for review.
+
+[Skill](skills/dm-sticker-layout/SKILL.md) · [MIT license](skills/dm-sticker-layout/LICENSE)

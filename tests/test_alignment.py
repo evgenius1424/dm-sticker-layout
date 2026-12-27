@@ -1,6 +1,10 @@
 import unittest
 
-from align_dm import review_needed
+from pathlib import Path
+from runpy import run_path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts"
+review_needed = run_path(str(SCRIPTS / "align_dm.py"))["review_needed"]
 
 
 class AlignmentCheckTest(unittest.TestCase):

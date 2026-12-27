@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts"
 
 
 class LayoutTest(unittest.TestCase):
@@ -25,7 +25,7 @@ class LayoutTest(unittest.TestCase):
 
     def command(self, script, *args, success=True):
         result = subprocess.run(
-            [sys.executable, str(ROOT / script), *map(str, args)],
+            [sys.executable, str(SCRIPTS / script), *map(str, args)],
             capture_output=True, text=True, cwd=self.root, timeout=30,
         )
         self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
