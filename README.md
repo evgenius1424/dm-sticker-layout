@@ -32,6 +32,18 @@ Input folders are scanned for PNGs at the top level. You can also pass individua
 
 Portrait output uses a 126 × 170 mm trimmed sheet, 3 mm bleed on each edge, and 300 dpi (1559 × 2079 px). The local contours are estimates. Check dm’s generated magenta paths after placement, particularly for artwork with disconnected details. Upload the transparent print PNGs, leaving the cut-guide previews for review.
 
+## Align in dm Foto from the terminal
+
+Install the optional browser adapter and run it against the composed layout. Use `layout.json` for one sheet and `manifest.json` for multiple sheets.
+
+```sh
+python -m pip install "playwright>=1.48"
+python -m playwright install chromium
+python align_dm.py out-two/manifest.json --show
+```
+
+The command creates a separate project for each sheet, uploads the artwork, fits the frame to the bleed, and resets the zoom. It reports the cut count and saves a screenshot and project URL for each sheet in `dm-review.json`. Use `--show` to leave the aligned projects open for review. Omit it for a background run. The dedicated browser profile lives in `.dm-browser/` by default. Review the cut lines before adding sheets to the cart. See the [automation research](docs/automation-research.md) for related tools and vendor documentation.
+
 ## Use as a skill
 
 Open [SKILL.md](SKILL.md) in any assistant with local file and command access, or install the entire folder as a skill using your assistant’s usual method. Use [editor.js](editor.js) optionally in the dm editor’s browser console.

@@ -53,14 +53,16 @@ window.dmSticker = (() => {
     },
 
     async fitBleed() {
-      const bleed = bleedBox();
+      let bleed = bleedBox();
       const width = bleed.right - bleed.left;
       const height = bleed.bottom - bleed.top;
       // Grow first so the editor accepts the top-left snap. Correct the opposite corner last.
       drag("bottomRight", bleed.right + width * 0.1, bleed.bottom + height * 0.1);
       await waitForEditor();
+      bleed = bleedBox();
       drag("topLeft", bleed.left, bleed.top);
       await waitForEditor();
+      bleed = bleedBox();
       drag("bottomRight", bleed.right, bleed.bottom);
       await waitForEditor();
       return this.inspect();
