@@ -3,3 +3,4 @@ out*/
 *.png
 __pycache__/
 .DS_Store
+.dm-browser/

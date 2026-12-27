@@ -1,157 +1,338 @@
 #!/usr/bin/env python3
-"""Nest sticker PNGs on one dm Freiform Sticker sheet; find the LARGEST short side that fits.
+"""Pack transparent PNG artwork onto one or more sticker sheets."""
+import argparse
+import json
+import random
+import time
+from pathlib import Path
 
-  python nest.py FOLDER_OR_PNGS... [--border 4] [--gap 4] [--smooth 4]
-        [--sheet 126x170] [--angles 0,90,180,270] [--short MM] [--out DIR]
-
-Footprint = artwork dilated by --border, closed by --smooth, with --gap mm between cut lines.
-Upright is tried first, then the rotations in --angles; rotation is recommended only when it grows
-the short side by >= --min-gain (default 3 %). --short MM skips the search and lays out every
-sticker at that short side. Writes layout.json + preview.png into --out. Units: mm, origin =
-top-left of the trimmed page, angle = degrees clockwise.
-"""
-import argparse, json, os, random, sys, time
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy import ndimage as ndi
 from scipy.signal import fftconvolve
 
-CELL = 1.0  # mm per search cell (masks are rounded outwards, so conservative)
+from compose import load_artwork, positive, nonnegative, scale_artwork
+
+MASK_PPM = 4  # Model the contour on a sub-millimetre grid.
+PREVIEW_PPM = 5
+
 
 class Sticker:
     def __init__(self, path):
-        im = Image.open(path).convert('RGBA'); a = im.getchannel('A')
-        box = a.point(lambda v: 255 if v > 8 else 0).getbbox()
-        self.path, self.im = path, im.crop(box)
-        self.w, self.h = self.im.size           # px of opaque bbox
-        self.name = os.path.basename(path)
-        self._cache = {}
+        self.path = path
+        self.image = load_artwork(path)
+        self.width, self.height = self.image.size
+        self.masks = {}
 
-    def mask(self, s, angle, r_border, r_smooth, r_gap):
-        """Footprint mask (bool, cells) for short side s mm at angle; plus rotated RGBA at 1px=1/8mm... cached."""
-        key = (round(s, 3), angle)
-        if key in self._cache: return self._cache[key]
-        k = s / min(self.w, self.h)             # mm per px
-        im = self.im.resize((max(1, round(self.w * k * 4)), max(1, round(self.h * k * 4))), Image.LANCZOS)  # 4 px/mm
-        if angle % 360: im = im.rotate(-angle, resample=Image.BICUBIC, expand=True)  # clockwise
-        a = np.asarray(im.getchannel('A')) > 20
-        pad = int(np.ceil((r_border + r_smooth + r_gap) * 4)) + 4
-        a = np.pad(a, pad)
-        grow = lambda m, r: ndi.distance_transform_edt(~m) <= r * 4      # dilate by r mm
-        shrink = lambda m, r: ndi.distance_transform_edt(m) > r * 4      # erode by r mm
-        m = ndi.binary_fill_holes(grow(a, r_border))                     # dm's cut line: outline, offset by border
-        if r_smooth > 0: m = shrink(grow(m, r_smooth), r_smooth) | m     # closing: smooths concavities like dm's cut line
-        m = grow(m, r_gap)                                               # half the gap each side
-        # trim, then down-sample 4 px/mm -> CELL, rounding outwards
-        ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
-        m = m[y0:y1, x0:x1]
-        f = int(4 * CELL); H = -(-m.shape[0] // f) * f; W = -(-m.shape[1] // f) * f
-        m = np.pad(m, ((0, H - m.shape[0]), (0, W - m.shape[1])))
-        cells = m.reshape(H // f, f, W // f, f).any(axis=(1, 3))
-        # art-bbox centre inside the mask, in cells (centre of the padded rotated image is the artwork centre)
-        cy = (im.size[1] / 2 + pad - y0) / 4 / CELL; cx = (im.size[0] / 2 + pad - x0) / 4 / CELL
-        res = (cells, cx, cy, im.size[0] / 4, im.size[1] / 4)
-        self._cache[key] = res
-        return res
+    def mask(self, short, angle, border, smooth, half_gap):
+        if angle in self.masks:
+            return self.masks[angle]
 
-def attempt(stickers, s, angles, sheet, radii, rng, first):
-    Wc, Hc = int(sheet[0] / CELL), int(sheet[1] / CELL)
-    occ = np.zeros((Hc, Wc), np.float32); out = []
-    order = sorted(stickers, key=lambda st: -st.w * st.h)
-    if not first:
-        order = sorted(order, key=lambda st: -st.w * st.h * rng.uniform(0.5, 1.5))
-    metric = rng.choice(['y', 'x', 'sum']) if not first else 'y'
-    for st in order:
-        cand = angles if len(angles) <= 4 or first else rng.sample(angles, min(len(angles), 6))
-        best = None
-        for ang in cand:
-            cells, cx, cy, aw, ah = st.mask(s, ang, *radii)
+        image = scale_artwork(self.image, short, angle, MASK_PPM)
+        padding = int(np.ceil((border + smooth + half_gap) * MASK_PPM)) + 4
+        alpha = np.pad(np.asarray(image.getchannel("A")) > 8, padding)
+        if not alpha.any():
+            return None
+
+        def grow(mask, radius):
+            return ndi.distance_transform_edt(~mask) <= radius * MASK_PPM
+
+        contour = ndi.binary_fill_holes(grow(alpha, border))
+        if smooth:
+            closed = ndi.distance_transform_edt(grow(contour, smooth)) > smooth * MASK_PPM
+            contour |= closed
+        # Reserve a sub-millimetre allowance for differences at export resolution.
+        footprint = grow(contour, half_gap + 1 / MASK_PPM)
+        ys, xs = np.where(footprint)
+        left, top = xs.min(), ys.min()
+        crop = np.s_[top:ys.max() + 1, left:xs.max() + 1]
+        stamp = footprint[crop]
+        stamp = np.pad(stamp, [(0, -n % MASK_PPM) for n in stamp.shape])
+        cells = stamp.reshape(
+            stamp.shape[0] // MASK_PPM, MASK_PPM,
+            stamp.shape[1] // MASK_PPM, MASK_PPM,
+        ).any(axis=(1, 3))
+        cx = (image.width / 2 + padding - left) / MASK_PPM
+        cy = (image.height / 2 + padding - top) / MASK_PPM
+        result = cells, cx, cy, image.width / MASK_PPM, image.height / MASK_PPM, contour[crop]
+        self.masks[angle] = result
+        return result
+
+
+def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial, deadline):
+    order = sorted(stickers, key=lambda s: -s.width * s.height)
+    if allow_partial and pages is not None and trial == 1:
+        order.reverse()
+    elif trial:
+        order.sort(key=lambda s: -s.width * s.height * rng.uniform(0.5, 1.5))
+    metric = rng.choice(("down", "across", "diagonal")) if trial else "down"
+    width, height = map(int, sheet)
+    boards = [np.zeros((height, width), dtype=np.float32)]
+    layouts = [[]]
+    unplaced = []
+    limit = pages if pages is not None else len(stickers)
+
+    for sticker in order:
+        if time.monotonic() >= deadline:
+            return None
+        candidates = []
+        for angle in angles:
+            # At right angles, avoid rasterizing artwork that already exceeds the sheet.
+            long_side = short * max(sticker.width, sticker.height) / min(sticker.width, sticker.height)
+            if long_side > np.hypot(width, height) + 1:
+                continue
+            if angle % 90 == 0:
+                w, h = sticker.width, sticker.height
+                if angle % 180:
+                    w, h = h, w
+                factor = short / min(w, h)
+                if w * factor > width + 0.25 or h * factor > height + 0.25:
+                    continue
+            mask = sticker.mask(short, angle, *radii)
+            if mask is not None and mask[0].shape[0] <= height and mask[0].shape[1] <= width:
+                candidates.append((angle, mask))
+        page_order = list(range(len(boards)))
+        if trial % 2:
+            page_order.sort(key=lambda i: len(layouts[i]))
+        for index in page_order + ([len(boards)] if len(boards) < limit else []):
+            best = None
+            for angle, (cells, cx, cy, art_w, art_h, _) in candidates:
+                h, w = cells.shape
+                if index == len(boards) or not layouts[index]:
+                    x = y = 0
+                    score = 0
+                else:
+                    overlap = fftconvolve(boards[index], cells[::-1, ::-1], mode="valid")
+                    ys, xs = np.where(overlap < 0.5)
+                    if not len(xs):
+                        continue
+                    if metric == "down":
+                        scores = ys * width + xs
+                    elif metric == "across":
+                        scores = xs * height + ys
+                    else:
+                        scores = (xs + ys) * height + ys
+                    first = scores.argmin()
+                    x, y, score = int(xs[first]), int(ys[first]), int(scores[first])
+                if best is None or (score, h * w) < best[0]:
+                    best = (score, h * w), angle, x, y, cells, cx, cy, art_w, art_h
+            if best is None:
+                continue
+            if index == len(boards):
+                boards.append(np.zeros_like(boards[0]))
+                layouts.append([])
+            _, angle, x, y, cells, cx, cy, art_w, art_h = best
             h, w = cells.shape
-            if h > Hc or w > Wc: continue
-            ov = fftconvolve(occ, cells[::-1, ::-1].astype(np.float32), mode='valid')
-            ok = np.argwhere(ov < 0.5)
-            if not len(ok): continue
-            key = {'y': ok[:, 0] * 1000 + ok[:, 1], 'x': ok[:, 1] * 1000 + ok[:, 0], 'sum': (ok[:, 0] + ok[:, 1]) * 1000 + ok[:, 0]}[metric]
-            i = key.argmin(); sc = key[i] + (h * w) * 0.001
-            if best is None or sc < best[0]: best = (sc, ang, ok[i][0], ok[i][1], cells, cx, cy, aw, ah)
-        if best is None: return None
-        _, ang, y, x, cells, cx, cy, aw, ah = best
-        occ[y:y + cells.shape[0], x:x + cells.shape[1]] += cells
-        out.append(dict(file=st.path, name=st.name, angle=ang, short_mm=round(s, 2),
-                        art_w_mm=round(aw, 1), art_h_mm=round(ah, 1),
-                        cx_mm=round((x + cx) * CELL, 1), cy_mm=round((y + cy) * CELL, 1),
-                        x_mm=round(x * CELL, 1), y_mm=round(y * CELL, 1), _cells=(y, x)))
-    return out
+            boards[index][y:y + h, x:x + w] += cells
+            layouts[index].append(dict(
+                file=str(sticker.path), name=sticker.path.name, angle=angle, short_mm=short,
+                art_w_mm=art_w, art_h_mm=art_h, cx_mm=x + cx, cy_mm=y + cy,
+                x_mm=x, y_mm=y, _size=(w, h),
+            ))
+            break
+        else:
+            if not allow_partial:
+                return None
+            unplaced.append(str(sticker.path))
 
-def feasible(stickers, s, angles, sheet, radii, tries, deadline):
+    placed = len(stickers) - len(unplaced)
+    if not placed:
+        return None
+    # An exact sheet count can also be achieved by moving whole placements to empty sheets.
+    while pages is not None and len(layouts) < min(pages, placed):
+        fullest = max(layouts, key=len)
+        layouts.append([fullest.pop()])
+    for layout in layouts:
+        left = min(p["x_mm"] for p in layout)
+        top = min(p["y_mm"] for p in layout)
+        right = max(p["x_mm"] + p["_size"][0] for p in layout)
+        bottom = max(p["y_mm"] + p["_size"][1] for p in layout)
+        dx = (width - right - left) // 2
+        dy = (height - bottom - top) // 2
+        for placement in layout:
+            placement["x_mm"] += dx
+            placement["y_mm"] += dy
+            placement["cx_mm"] += dx
+            placement["cy_mm"] += dy
+            del placement["_size"]
+    return layouts, unplaced
+
+
+def feasible(stickers, short, angles, sheet, radii, pages, tries, deadline, allow_partial):
+    for sticker in stickers:
+        sticker.masks.clear()
     rng = random.Random(1)
-    for t in range(tries):
-        r = attempt(stickers, s, angles, sheet, radii, rng, t == 0)
-        if r: return r
-        if time.time() > deadline: break
-    return None
-
-def search(stickers, angles, sheet, radii, tries, budget):
-    deadline = time.time() + budget
-    area = sum(st.w * st.h for st in stickers)
-    lo, hi, best = 4.0, 0.0, None
-    # upper bound: the artwork alone must fit the sheet area (bbox area is generous)
-    hi = min(sheet) * 0.9
-    while hi - lo > 0.4 and time.time() < deadline:
-        mid = (lo + hi) / 2; r = feasible(stickers, mid, angles, sheet, radii, tries, deadline)
-        if r: lo, best = mid, (mid, r)
-        else: hi = mid
+    best = None
+    for trial in range(tries):
+        if time.monotonic() >= deadline:
+            break
+        result = pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial, deadline)
+        if result is None:
+            continue
+        if best is None or quality(result) < quality(best):
+            best = result
+        layouts, unplaced = result
+        if not unplaced and (pages is not None or len(layouts) == 1):
+            break
     return best
 
-def render(layout, sheet, radii, path, stickers):
-    px = 5; img = Image.new('RGB', (int(sheet[0] * px), int(sheet[1] * px)), 'white'); dr = ImageDraw.Draw(img)
-    by = {st.path: st for st in stickers}
+
+def quality(result):
+    layouts, unplaced = result
+    return len(unplaced), len(layouts)
+
+
+def search(stickers, angles, args, radii):
+    deadline = time.monotonic() + args.budget
+
+    def fit(short):
+        return feasible(stickers, short, angles, args.sheet, radii, args.pages, args.tries, deadline, not args.maximize_size)
+
+    if args.short is not None:
+        layout = fit(args.short)
+        return (args.short, layout) if layout else None
+
+    low, high = min(4.0, min(args.sheet)), min(args.sheet)
+    first = fit(low)
+    best = (low, first) if first else None
+    while high - low > 0.25 and time.monotonic() < deadline:
+        mid = (low + high) / 2
+        result = fit(mid)
+        if result:
+            low, best = mid, (mid, result)
+        else:
+            high = mid
+    return best
+
+
+def render_preview(layout, sheet, radii, path, stickers):
+    px = PREVIEW_PPM
+    preview = Image.new("RGBA", (round(sheet[0] * px), round(sheet[1] * px)), "white")
     for p in layout:
-        st = by[p['file']]; s, ang = p['short_mm'], p['angle']
-        cells, cx, cy, aw, ah = st.mask(s, ang, *radii); y, x = p['_cells']
-        ov = Image.fromarray((cells * 255).astype('uint8')).resize((cells.shape[1] * int(CELL * px), cells.shape[0] * int(CELL * px)), Image.NEAREST)
-        edge = ov.filter(__import__('PIL.ImageFilter', fromlist=['x']).FIND_EDGES)
-        img.paste((255, 0, 255), (int(x * CELL * px), int(y * CELL * px)), edge)
-        k = s / min(st.w, st.h) * px
-        im = st.im.resize((max(1, round(st.w * k)), max(1, round(st.h * k))), Image.LANCZOS)
-        if ang % 360: im = im.rotate(-ang, resample=Image.BICUBIC, expand=True)
-        img.paste(im, (int(p['cx_mm'] * px - im.size[0] / 2), int(p['cy_mm'] * px - im.size[1] / 2)), im)
-    img.save(path)
+        sticker = stickers[p["file"]]
+        sticker.masks.clear()
+        _, _, _, _, _, contour = sticker.mask(p["short_mm"], p["angle"], *radii)
+        edge = contour & ~ndi.binary_erosion(contour)
+        outline = Image.fromarray((edge * 255).astype("uint8"))
+        outline = outline.resize(
+            (round(outline.width * px / MASK_PPM), round(outline.height * px / MASK_PPM)),
+            Image.Resampling.NEAREST,
+        )
+        preview.paste("#e000a3", (p["x_mm"] * px, p["y_mm"] * px), outline)
+    for p in layout:
+        artwork = scale_artwork(stickers[p["file"]].image, p["short_mm"], p["angle"], px)
+        preview.alpha_composite(artwork, (
+            round(p["cx_mm"] * px - artwork.width / 2), round(p["cy_mm"] * px - artwork.height / 2),
+        ))
+    preview.convert("RGB").save(path)
+
+
+def sheet_size(value):
+    try:
+        width, height = map(float, value.lower().split("x"))
+        if 1 <= width <= 1000 and 1 <= height <= 1000:
+            return width, height
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("use WIDTHxHEIGHT in mm (1 to 1000 per side)")
+
+
+def angles_list(value):
+    try:
+        return list(dict.fromkeys(int(angle) % 360 for angle in value.split(",")))
+    except ValueError:
+        raise argparse.ArgumentTypeError("use a comma-separated list of integer angles") from None
+
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('inputs', nargs='+')
-    ap.add_argument('--border', type=float, default=4); ap.add_argument('--gap', type=float, default=4)
-    ap.add_argument('--smooth', type=float, default=4); ap.add_argument('--sheet', default='126x170')
-    ap.add_argument('--angles', default='0,90,180,270')
-    ap.add_argument('--short', type=float); ap.add_argument('--min-gain', type=float, default=0.03)
-    ap.add_argument('--tries', type=int, default=25); ap.add_argument('--budget', type=int, default=120, help='seconds per search')
-    ap.add_argument('--out', default='.'); a = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", nargs="+", type=Path, help="PNG files or folders of PNGs")
+    parser.add_argument("--pages", type=int, help="requested number of nonempty sheets")
+    sizing = parser.add_mutually_exclusive_group()
+    sizing.add_argument("--short", type=positive, help="fixed artwork short side in mm (default: 40)")
+    sizing.add_argument("--maximize-size", action="store_true", help="find a large common size that fits every input")
+    parser.add_argument("--sheet", type=sheet_size, default="126x170", help="trimmed dimensions in mm")
+    parser.add_argument("--border", type=nonnegative, default=4, help="estimated cut offset in mm")
+    parser.add_argument("--gap", type=nonnegative, default=4, help="gap between estimated cuts in mm")
+    parser.add_argument("--smooth", type=nonnegative, default=4, help="contour closing radius in mm")
+    parser.add_argument("--angles", type=angles_list, default="0,90,180,270")
+    parser.add_argument("--min-gain", type=nonnegative, default=0.03, help="relative size gain to favor rotation")
+    parser.add_argument("--tries", type=int, default=12, help="packing attempts per candidate size")
+    parser.add_argument("--budget", type=positive, default=30, help="seconds per search (upright and allowed angles)")
+    parser.add_argument("--out", type=Path, default=Path("."))
+    args = parser.parse_args()
     files = []
-    for p in a.inputs:
-        files += sorted(os.path.join(p, f) for f in os.listdir(p) if f.lower().endswith('.png')) if os.path.isdir(p) else [p]
-    stickers = [Sticker(f) for f in files]
-    sheet = tuple(float(v) for v in a.sheet.split('x')); radii = (a.border, a.smooth, a.gap / 2)
-    rot_angles = [int(v) for v in a.angles.split(',')]
-    os.makedirs(a.out, exist_ok=True)
-    if a.short:
-        r = feasible(stickers, a.short, [0], sheet, radii, a.tries, time.time() + a.budget) or \
-            feasible(stickers, a.short, rot_angles, sheet, radii, a.tries, time.time() + a.budget)
-        if not r: sys.exit(f'{len(stickers)} stickers at short side {a.short} mm do not fit one sheet')
-        chosen, s, mode = r, a.short, 'fixed'
-    else:
-        up = search(stickers, [0], sheet, radii, a.tries, a.budget)
-        ro = search(stickers, rot_angles, sheet, radii, a.tries, a.budget)
-        if not up and not ro: sys.exit('nothing fits')
-        s_up = up[0] if up else 0; s_ro = ro[0] if ro else 0
-        print(f'upright only: short side {s_up:.1f} mm   with rotation: {s_ro:.1f} mm   (gain {100 * (s_ro / s_up - 1) if s_up else 0:+.1f} %)')
-        if ro and s_ro >= s_up * (1 + a.min_gain): (s, chosen), mode = ro, 'rotated'
-        else: (s, chosen), mode = up, 'upright'
-    render(chosen, sheet, radii, os.path.join(a.out, 'preview.png'), stickers)
-    for p in chosen: p.pop('_cells')
-    json.dump(dict(mode=mode, short_mm=round(s, 1), sheet_mm=sheet, border=a.border, gap=a.gap, smooth=a.smooth, stickers=chosen),
-              open(os.path.join(a.out, 'layout.json'), 'w'), indent=1)
-    print(f'\nchosen: {mode}, short side {s:.1f} mm  -> {a.out}/layout.json, preview.png')
-    for p in sorted(chosen, key=lambda p: (p['cy_mm'], p['cx_mm'])):
-        print(f"  {p['name'][:34]:34} centre ({p['cx_mm']:6.1f},{p['cy_mm']:6.1f}) mm  box {p['art_w_mm']}x{p['art_h_mm']}  angle {p['angle']}")
+    for path in args.inputs:
+        if path.is_dir():
+            files.extend(sorted(p for p in path.iterdir() if p.is_file() and p.suffix.lower() == ".png"))
+        else:
+            files.append(path)
+    if not files:
+        parser.error("no PNG files found")
+    if args.maximize_size and args.pages is None:
+        args.pages = 1
+    if not args.maximize_size and args.short is None:
+        args.short = 40.0
+    if args.pages is not None and not 1 <= args.pages <= len(files):
+        parser.error(f"--pages must be between 1 and the number of inputs ({len(files)})")
+    if max(args.border, args.gap, args.smooth) > max(args.sheet):
+        parser.error("cut border, gap and smoothing must be within the sheet dimensions")
+    if args.tries < 1:
+        parser.error("--tries must be positive")
 
-if __name__ == '__main__': main()
+    try:
+        stickers = [Sticker(path.resolve()) for path in files]
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    radii = args.border, args.smooth, args.gap / 2
+    upright = search(stickers, [0], args, radii) if 0 in args.angles else None
+    best, mode = upright, "upright"
+    complete_on_target = upright and not upright[1][1] and (args.pages is not None or len(upright[1][0]) == 1)
+    if args.angles != [0] and (args.maximize_size or not complete_on_target):
+        rotated = search(stickers, args.angles, args, radii)
+        if rotated and (
+            upright is None
+            or quality(rotated[1]) < quality(upright[1])
+            or (args.maximize_size and rotated[0] >= upright[0] * (1 + args.min_gain))
+        ):
+            best, mode = rotated, "rotated"
+    if best is None:
+        size = f" at {args.short:g} mm" if args.short else ""
+        target = f" on {args.pages} sheet(s)" if args.pages is not None else ""
+        parser.exit(1, f"No layout found for {len(files)} stickers{target}{size}. "
+                    "Try more sheets, a smaller size, more angles, or a longer search.\n")
+
+    short, (layouts, unplaced) = best
+    sheet_count = len(layouts)
+    by_path = {str(sticker.path): sticker for sticker in stickers}
+    written = []
+    for index, layout in enumerate(layouts, 1):
+        output = args.out if sheet_count == 1 else args.out / f"sheet-{index:02d}"
+        output.mkdir(parents=True, exist_ok=True)
+        render_preview(layout, args.sheet, radii, output / "preview.png", by_path)
+        data = dict(mode="fixed" if args.short is not None else mode, short_mm=short,
+                    sheet_mm=args.sheet, border=args.border, gap=args.gap,
+                    smooth=args.smooth, stickers=layout)
+        if sheet_count == 1:
+            data["unplaced"] = unplaced
+        (output / "layout.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        written.append(output)
+        print(f"{output}: {len(layout)} stickers")
+
+    if sheet_count > 1:
+        manifest = {
+            "short_mm": short,
+            "sheets": [str(p.relative_to(args.out) / "layout.json") for p in written],
+            "unplaced": unplaced,
+        }
+        (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    print(f"{len(files) - len(unplaced)}/{len(files)} stickers on {sheet_count} sheet(s), "
+          f"common short side {short:.2f} mm ({mode})")
+    if args.pages is not None and sheet_count != args.pages:
+        print(f"Requested {args.pages} nonempty sheets, produced {sheet_count}.")
+    for path in unplaced:
+        print(f"Unplaced: {path}")
+
+
+if __name__ == "__main__":
+    main()
