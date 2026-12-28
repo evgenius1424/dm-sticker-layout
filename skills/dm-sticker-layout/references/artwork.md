@@ -1,9 +1,13 @@
 # Artwork cleanup
 
-Use the deterministic cleaner on copies before packing. It supports PNG and WebP; transparent pixels are normalised to white RGB, and only small, faint disconnected components distant from the largest visible component are removed. A detached detail may be intentional: compare diagnostics before use. `print-safe` additionally changes the RGB of qualifying near-white semitransparent pixels at an exterior edge adjoining opaque white. It retains alpha and never changes opaque pixels. Neither mode performs background removal or removes a pre-existing sticker outline.
+Analyse every PNG and WebP before packing. Read the alpha histogram, `near_invisible_outside_main`, `visible_components_outside_largest`, `nonwhite_transparent_pixels`, and the transparent-region report. Inspect the amplified alpha and the image on light and dark backgrounds, especially around the perimeter and intentional detached details. Component counts alone do not prove defects: faint or disconnected pixels can be antialiasing or artwork, and hidden RGB is valid PNG data. A file without transparency may have a solid background; identify it as such rather than claiming the cleaner can remove it.
+
+When analysis or visual inspection suggests unwanted faint noise, fringe or non-white hidden RGB, explain the findings and recommend cleaning a copy. Use `conservative` for faint disconnected noise and hidden RGB; suggest `print-safe` only if a near-white outer edge appears contaminated and the user wants it repaired. If preparing artwork for printing is already requested, continue with the appropriate cleanup and show the result rather than asking permission for a routine reversible edit. State that analysis does not prove what caused a physical printing defect.
+
+The cleaner normalises transparent pixels to white RGB and removes only small, faint disconnected components distant from the largest visible component. A detached detail may be intentional: compare diagnostics before use. `print-safe` additionally changes the RGB of qualifying near-white semitransparent pixels at an exterior edge adjoining opaque white. It retains alpha and never changes opaque pixels. Neither mode performs background removal or removes a pre-existing sticker outline.
 
 ```sh
-python SKILL_DIR/scripts/clean_stickers.py INPUT --output CLEANED --mode analyse-only
+python SKILL_DIR/scripts/clean_stickers.py INPUT --output ANALYSIS --mode analyse-only
 python SKILL_DIR/scripts/clean_stickers.py INPUT --output CLEANED --mode print-safe
 ```
 
