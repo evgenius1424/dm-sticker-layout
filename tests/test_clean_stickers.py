@@ -65,6 +65,23 @@ class CleanerTest(unittest.TestCase):
         self.assertTrue(np.array_equal(a[10, 16], self.original[10, 16]))
         self.assertTrue(np.array_equal(a[self.original[:, :, 3] == 255], self.original[self.original[:, :, 3] == 255]))
 
+    def test_white_rim_trims_gray_fringe_and_preserves_artwork(self):
+        artwork = np.zeros((48, 48, 4), dtype=np.uint8)
+        artwork[8:40, 8:40] = [190, 190, 190, 255]
+        artwork[10:38, 10:38] = [255, 255, 255, 255]
+        artwork[16:32, 16:32] = [190, 190, 190, 255]
+        artwork[8, 24] = [220, 65, 50, 255]
+        artwork[3, 35] = [200, 5, 5, 255]
+        Image.fromarray(artwork).save(self.path)
+
+        self.run_cli(self.path, '--output', self.output, '--mode', 'white-rim')
+        with Image.open(self.output / 'sticker.png') as image:
+            cleaned = np.array(image)
+        self.assertEqual(cleaned[8, 20].tolist(), [255, 255, 255, 120])
+        self.assertTrue(np.array_equal(cleaned[10:38, 10:38], artwork[10:38, 10:38]))
+        self.assertTrue(np.array_equal(cleaned[8, 24], artwork[8, 24]))
+        self.assertTrue(np.array_equal(cleaned[3, 35], artwork[3, 35]))
+
     def test_analyse_and_webp_batch_leave_sources_unchanged(self):
         second = self.originals / 'second.webp'
         Image.fromarray(self.original).save(second, 'WEBP', lossless=True)

@@ -73,7 +73,8 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
     removed = candidates[labels]
     result[removed, 3] = 0
     repaired = np.zeros(alpha.shape, dtype=bool)
-    if mode == 'print-safe':
+    trimmed = np.zeros(alpha.shape, dtype=bool)
+    if mode in ('print-safe', 'white-rim'):
         # Only near-white semitransparent pixels bordering opaque near-white
         # material and exterior transparency qualify. Coloured pixels are untouched.
         rgb = before[:, :, :3].astype(np.int16)
@@ -86,9 +87,24 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
         exterior = ndi.binary_propagation(seed & transparent, mask=transparent, structure=STRUCTURE)
         repaired = (alpha > 0) & (alpha < 255) & near_white & ndi.binary_dilation(opaque_white, structure=STRUCTURE) & ndi.binary_dilation(exterior, structure=STRUCTURE) & ~removed
         result[repaired, :3] = 255
+        if mode == 'white-rim':
+            # Require a continuous patch of solid white immediately behind a narrow
+            # exterior band. Filled holes keep interior openings out of the trim.
+            white_core = ndi.binary_erosion(opaque_white, structure=STRUCTURE)
+            silhouette = ndi.binary_fill_holes(alpha >= 128)
+            brightness = rgb.min(axis=2)
+            band = ndi.distance_transform_edt(silhouette) <= 3
+            if white_core.any() and white_min > 150:
+                neutral = (rgb.max(axis=2) - brightness) <= white_spread
+                adjacent_white = ndi.distance_transform_edt(~white_core) <= 5
+                trimmed = (alpha > 0) & band & neutral & adjacent_white & ~near_white & ~removed
+                trimmed &= (brightness >= 150) | (alpha < 128)
+                coverage = np.clip((brightness[trimmed] - 150) / (white_min - 150), 0, 1)
+                result[trimmed, :3] = 255
+                result[trimmed, 3] = np.rint(alpha[trimmed] * coverage).astype(np.uint8)
     result[result[:, :, 3] == 0, :3] = 255
     changed = np.any(before != result, axis=2)
-    return Image.fromarray(result), {'modified_pixels': int(changed.sum()), 'modified_regions': region_summary(changed), 'removed_noise_pixels': int(removed.sum()), 'repaired_edge_pixels': int(repaired.sum()), 'visible_pixels_changed': int(np.count_nonzero(changed & (alpha > 0))), 'opaque_pixels_changed': int(np.count_nonzero(changed & (alpha == 255)))}
+    return Image.fromarray(result), {'modified_pixels': int(changed.sum()), 'modified_regions': region_summary(changed), 'removed_noise_pixels': int(removed.sum()), 'repaired_edge_pixels': int(repaired.sum()), 'trimmed_fringe_pixels': int(trimmed.sum()), 'visible_pixels_changed': int(np.count_nonzero(changed & (alpha > 0))), 'opaque_pixels_changed': int(np.count_nonzero(changed & (alpha == 255)))}
 
 
 def write_previews(before, after, directory):
@@ -115,7 +131,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='PNG/WebP file or directory (recursive)')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--mode', choices=['conservative', 'print-safe', 'analyse-only'], default='conservative')
+    parser.add_argument('--mode', choices=['conservative', 'print-safe', 'white-rim', 'analyse-only'], default='conservative')
     parser.add_argument('--near-alpha', type=int, default=3, help='maximum alpha for noise components, 0–254 (default: 3)')
     parser.add_argument('--max-component-pixels', type=int, default=16)
     parser.add_argument('--min-distance', type=float, default=3, help='minimum distance from main component in pixels')
