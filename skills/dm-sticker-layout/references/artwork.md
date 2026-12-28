@@ -1,0 +1,9 @@
+# Artwork cleanup
+
+Before packing, inspect every source at full resolution over both light and dark backgrounds. Existing white sticker outlines, light or dark edge halos, and detached specks can become a noisy extra border when dm generates its cut contour. Remove these from copies, leaving transparent pixels around the actual artwork. Size and pack the cleaned copies, not the originals.
+
+1. Identify the outer outline and fringe for each motif. Create a mask that follows the actual artwork, including lettering and intentional detached elements; distinguish these from isolated noise. Remove the unwanted outer outline and contamination, then reconstruct soft edge transparency without a white matte. Use a suitable image-editing or segmentation method for the source; the packer and composer do not perform this cleanup.
+2. Preserve intended white areas, highlights, thin features and holes inside the design. Do not remove white globally: white can be part of the subject or lettering. Preserve proportions, content and colors, and keep each original untouched. Store cleaned transparent PNGs outside the input folder and point the packer to those copies.
+3. Compare each cleaned image with its original at full resolution and against light and dark backgrounds. Check that artwork and text are complete, no unwanted white rim or detached specks remain, and the alpha edge has no visible light or dark halo. Also inspect the composed sheet and dm's magenta contours; if a second border or fringe remains, correct the working copy and repack before ordering.
+
+If the boundary between a desired white detail and an unwanted outline cannot be determined reliably, show the ambiguous design and ask for direction before removing that detail. If a user explicitly wants an existing border kept, follow that instruction.
