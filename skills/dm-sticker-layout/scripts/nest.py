@@ -249,7 +249,7 @@ def main():
     parser.add_argument("inputs", nargs="+", type=Path, help="PNG files or folders of PNGs")
     parser.add_argument("--pages", type=int, help="requested number of nonempty sheets")
     sizing = parser.add_mutually_exclusive_group()
-    sizing.add_argument("--short", type=positive, help="fixed artwork short side in mm (default: 40)")
+    sizing.add_argument("--short", type=positive, help="fixed artwork short side in mm (default: 50)")
     sizing.add_argument("--maximize-size", action="store_true", help="find a large common size that fits every input")
     parser.add_argument("--sheet", type=sheet_size, default="126x170", help="trimmed dimensions in mm")
     parser.add_argument("--border", type=nonnegative, default=4, help="estimated cut offset in mm")
@@ -272,7 +272,7 @@ def main():
     if args.maximize_size and args.pages is None:
         args.pages = 1
     if not args.maximize_size and args.short is None:
-        args.short = 40.0
+        args.short = 50.0
     if args.pages is not None and not 1 <= args.pages <= len(files):
         parser.error(f"--pages must be between 1 and the number of inputs ({len(files)})")
     if max(args.border, args.gap, args.smooth) > max(args.sheet):

@@ -40,7 +40,7 @@ class LayoutTest(unittest.TestCase):
         return json.loads((self.out / path).read_text(encoding="utf-8"))
 
     def test_one_sheet_keeps_40mm_and_reports_leftovers(self):
-        self.pack("--pages", 1)
+        self.pack("--pages", 1, "--short", 40)
         layout = self.read("layout.json")
         self.assertEqual(layout["short_mm"], 40)
         self.assertEqual(len(layout["stickers"]), 2)
@@ -56,7 +56,7 @@ class LayoutTest(unittest.TestCase):
     def test_auto_pages_and_explicit_two_pages_cover_every_input(self):
         for args in [(), ("--pages", 2)]:
             with self.subTest(args=args):
-                self.pack(*args)
+                self.pack("--short", 40, *args)
                 manifest = self.read("manifest.json")
                 self.assertEqual(manifest["short_mm"], 40)
                 self.assertEqual(len(manifest["sheets"]), 2)
@@ -73,6 +73,10 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(len(layout["stickers"]), 3)
         self.assertEqual(layout["unplaced"], [])
         self.assertTrue(all(p["angle"] == 0 for p in layout["stickers"]))
+
+    def test_default_short_side_is_50mm(self):
+        self.pack("--pages", 1)
+        self.assertEqual(self.read("layout.json")["short_mm"], 50)
 
     def test_fully_transparent_input_fails_with_filename(self):
         Image.new("RGBA", (30, 30)).save(self.art / "empty.png")

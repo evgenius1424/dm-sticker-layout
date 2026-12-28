@@ -20,7 +20,7 @@ For multiple sheets, pass `OUTPUT/manifest.json` to the composer instead. It wri
 
 | Request | Packer option |
 | --- | --- |
-| 5 cm short side | `--short 50` |
+| 4 cm short side | `--short 40` |
 | Two nonempty sheets, with overflow reported | `--pages 2` |
 | Resize all artwork to fit two sheets | `--maximize-size --pages 2` |
 | Upright designs only | `--angles 0` |
