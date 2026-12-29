@@ -45,13 +45,49 @@ window.dmSticker = (() => {
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
     .reverse().find(image => image.alt.endsWith(` ${filename}.`));
 
-  async function waitFor(getElement, label) {
-    for (let attempt = 0; attempt < 40; attempt++) {
+  async function waitFor(getElement, label, timeout = 5000) {
+    const deadline = performance.now() + timeout;
+    while (performance.now() < deadline) {
       const element = getElement();
       if (element) return element;
       await pause(125);
     }
     return required(null, label);
+  }
+
+  const frameBox = () => box(required(page()?.querySelector(".sg-cw-tool-frame-item-box"), "photo frame"));
+  const edges = ["left", "top", "right", "bottom"];
+  const maxDelta = (a, b) => Math.max(...edges.map(edge => Math.abs(a[edge] - b[edge])));
+
+  async function settleGeometry(previous) {
+    const start = performance.now();
+    let last = frameBox();
+    let stable = 0;
+    while (performance.now() - start < 650) {
+      // A timer also runs in background tabs, where animation frames can be suspended.
+      await pause(25);
+      const current = frameBox();
+      if (maxDelta(current, last) <= 0.1) stable++;
+      else stable = 0;
+      if (stable >= 2 && maxDelta(current, previous) > 0.1) return;
+      last = current;
+    }
+  }
+
+  function fitsBleed(bleed, bounds) {
+    const tolerance = Math.max(2, (bleed.right - bleed.left) * 0.01);
+    return bounds && maxDelta(bleed, bounds) <= tolerance;
+  }
+
+  function sheetArtworks(svg) {
+    return [...svg.querySelectorAll(".sg-cw-select-photo-itembox image")];
+  }
+
+  function checkBleed(result) {
+    const { bleed, frame, artwork } = result;
+    if (!fitsBleed(bleed, frame) || !fitsBleed(bleed, artwork)) {
+      throw new Error("Frame or artwork does not reach the expected bleed. Inspect this frame before continuing.");
+    }
   }
 
   return {
@@ -61,7 +97,7 @@ window.dmSticker = (() => {
       photo.click();
     },
 
-    async placeSheet(filenames) {
+    async placeSheet(filenames, { fast = true } = {}) {
       const svg = required(page(), "product page");
       if (svg.querySelector(".sg-cw-select-photo-itembox")) {
         throw new Error("Open a blank project before placing a sheet.");
@@ -76,36 +112,72 @@ window.dmSticker = (() => {
         }
         await waitFor(() => document.querySelector(frameControl), "Fotofläche");
         await waitFor(() => thumbnail(filename), filename);
+        const previousImage = svg.querySelector("svg.sg-cw-avatar image");
         this.place(filename);
         await waitFor(() => svg.querySelector("rect.hit-area.bottomRight"), "resize handle");
-        await waitForEditor();
-        await this.fitBleed();
+        if (fast) {
+          await waitFor(() => {
+            const image = svg.querySelector("svg.sg-cw-avatar image");
+            const url = image?.getAttribute("href") || image?.getAttribute("xlink:href");
+            return url?.startsWith("https:") && image !== previousImage && !url.includes("default-image");
+          }, filename + " uploaded in selected frame", 15000);
+        } else {
+          await waitForEditor();
+        }
+        await this.fitBleed({ fast });
         required(document.querySelector('button[title="Vergrößern, Ausschnitt wählen"]'),
           "crop button").click();
         const slider = await waitFor(() => document.querySelector('input[type="range"].slider-light'),
           "Zoomstufe einstellen");
         slider.value = slider.min;
         for (const type of ["input", "change"]) slider.dispatchEvent(new Event(type, { bubbles: true }));
+        if (fast) {
+          await waitFor(() => {
+            const image = svg.querySelector("svg.sg-cw-avatar image");
+            return image && fitsBleed(bleedBox(), box(image));
+          }, "minimum crop geometry");
+        }
         required(document.querySelector('button[title="Übernehmen und Modus verlassen"]'),
           "apply crop").click();
+        // dm can overwrite the crop after the dialog closes. Let it commit before selecting another frame.
         await waitForEditor();
+        if (fast) {
+          await waitFor(() => !document.querySelector('button[title="Übernehmen und Modus verlassen"]'),
+            "crop mode to close");
+          checkBleed(this.inspect());
+          const placed = sheetArtworks(svg);
+          if (!placed.every(image => fitsBleed(bleedBox(), box(image)))) {
+            throw new Error("An earlier frame lost its crop. Inspect existing frames before continuing.");
+          }
+        }
+      }
+      if (fast) {
+        await waitFor(() => this.inspect().contours >= filenames.length, "dm cut contours", 10000);
+        const placed = sheetArtworks(svg);
+        if (placed.length !== filenames.length || !placed.every(image => fitsBleed(bleedBox(), box(image)))) {
+          throw new Error("Sheet artwork changed while dm generated the contours. Inspect before preview.");
+        }
       }
       return this.inspect();
     },
 
-    async fitBleed() {
+    async fitBleed({ fast = false } = {}) {
       let bleed = bleedBox();
       const width = bleed.right - bleed.left;
       const height = bleed.bottom - bleed.top;
       // Grow first so the editor accepts the top-left snap. Correct the opposite corner last.
-      drag("bottomRight", bleed.right + width * 0.1, bleed.bottom + height * 0.1);
-      await waitForEditor();
+      const resize = async (corner, x, y, final = false) => {
+        const previous = frameBox();
+        drag(corner, x, y);
+        // Let the final drag commit before opening crop mode.
+        if (fast && !final) await settleGeometry(previous);
+        else await waitForEditor();
+      };
+      await resize("bottomRight", bleed.right + width * 0.1, bleed.bottom + height * 0.1);
       bleed = bleedBox();
-      drag("topLeft", bleed.left, bleed.top);
-      await waitForEditor();
+      await resize("topLeft", bleed.left, bleed.top);
       bleed = bleedBox();
-      drag("bottomRight", bleed.right, bleed.bottom);
-      await waitForEditor();
+      await resize("bottomRight", bleed.right, bleed.bottom, true);
       return this.inspect();
     },
 
