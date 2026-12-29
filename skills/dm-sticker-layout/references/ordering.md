@@ -1,10 +1,8 @@
 # Ordering Freiform Sticker
 
-## Choose the fulfillment method
+## Open Express Freiform
 
-Regular [Freiform Sticker](https://foto.dm.de/fotogeschenke/konfigurator.html#/configure;productId=5247) uses the standard dm Foto production workflow. If checkout offers **Abholung im dm-Markt**, the lab produces the order and ships it to the selected store for collection after notification. Choose the specified store and verify the address against the user's choice. Use the availability, fees and timing shown for the actual basket.
-
-[Sticker Express-Abholung](https://foto.dm.de/express-abholung-foto/sticker.html) is a separate sticker product that the customer prints at the store's photo station. Keep regular Freiform when the user asks for ordinary store pickup. If the requested method is unavailable for the current design or store, report that and ask before switching products or fulfillment methods.
+Use [Sticker Express-Abholung](https://foto.dm.de/express-abholung-foto/sticker.html) for kiosk printing with a QR code. Before committing, require a checkout summary identifying Express and the intended branch. A lab delivery date or a summary labeled only **Abholung im dm-Markt** indicates regular pickup. Stop there and return to the Express product.
 
 For Express Freiform, follow **Jetzt loslegen** on the Express product page to its [configurator](https://foto.dm.de/onsite/freiform-sticker-konfigurator.html), then **Weiter**. Select the requested dm store when prompted; verify a preselected store before ordering. The observed editor is landscape and uses a different sheet size and bleed from standard Freiform; see [setup](setup.md#pack-and-render). Do not use the standard adapter's hardcoded product or geometry. For each distinct sheet, create a fresh Express project, upload and align it using the [editor checklist](editor.md), then add it to the same basket. Verify each preview and that the basket contains the intended different sheets, not copies of one.
 

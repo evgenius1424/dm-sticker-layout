@@ -16,7 +16,7 @@ Then ask your assistant:
 
 > Make sticker sheets from the PNGs in ~/Downloads/Stickers and show me what fits.
 
-Ask for Express self-printing to prepare an order for a dm photo terminal and retrieve its pickup code. The skill also supports standard Freiform pickup.
+When you ask to order, the skill uses dm Express self-printing and retrieves the QR code and Abholcode for the photo terminal.
 
 [Skill](skills/dm-sticker-layout/SKILL.md) · [MIT license](skills/dm-sticker-layout/LICENSE)
 

@@ -26,7 +26,7 @@ For multiple sheets, pass `OUTPUT/manifest.json` to the composer instead. It wri
 | Upright designs only | `--angles 0` |
 | Landscape paper | `--sheet 170x126` |
 
-Read `unplaced` from the generated layout or manifest to identify overflow. The size uses the artwork bounds at alpha greater than 8/255. The scripts trim padding outside those bounds. Preview PNGs show estimated cut lines. Print PNGs are transparent at 300 dpi; standard Freiform uses 3 mm bleed on every side by default.
+Read `unplaced` from the generated layout or manifest to identify overflow. The size uses the artwork bounds at alpha greater than 8/255. The scripts trim padding outside those bounds. Preview PNGs show estimated cut lines. Print PNGs are transparent at 300 dpi. Pass the Express bleed explicitly to the composer.
 
 For **Express Freiform**, the observed landscape editor has approximately 152.125 × 100.987 mm trim and 2 mm bleed per side. Verify the current editor geometry before relying on these values. Pack and render with matching dimensions and bleed, for example:
 
@@ -39,14 +39,4 @@ Choose the page count based on the request. With a fixed page count, check for u
 
 ## Upload and align in dm Foto
 
-Install the browser dependency with the same environment’s Python when needed.
-
-```sh
-python -m pip install "playwright>=1.48"
-python -m playwright install chromium
-python SKILL_DIR/scripts/align_dm.py OUTPUT/manifest.json --profile OUTPUT/dm-browser
-```
-
-Use `OUTPUT/layout.json` for one sheet. The profile keeps the projects in a dedicated browser session. For an open review window, add `--show` and run the command in a background terminal session. The process stays open while the user reviews. Read `OUTPUT/dm-review.json` when placement finishes for project URLs, screenshots and review status. Use [editor checks](editor.md) when the report flags a problem.
-
-The adapter targets standard Freiform; use the shared browser and [editor checklist](editor.md) for Express and for requests that continue to [ordering](ordering.md). A project URL in the adapter report identifies the observed editor page and may require the same browser session to resume.
+Use the shared browser and follow the [Express editor checklist](editor.md). Continue to [Express ordering and pickup](ordering.md) when requested.
