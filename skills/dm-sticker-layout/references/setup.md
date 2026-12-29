@@ -18,7 +18,7 @@ python SKILL_DIR/scripts/compose.py OUTPUT/manifest.json --bleed 2 --layers
 
 Replace `N` with the requested sheet count. If the packer writes a single `OUTPUT/layout.json`, pass that file to the composer. Omit `--pages` when the user leaves sheet count open. The observed Express trim is 152.125 × 100.987 mm with 2 mm bleed per side. Verify the live editor if the geometry changes.
 
-- Use `--short MM` for a specified size. The packer defaults to 50 mm and tries upright placement first. Use `--angles 0` when sheet orientation matters.
+- Use `--short MM` for a specified size. The packer defaults to 50 mm and keeps all stickers upright if rotation fits the same number on the requested sheets. If the sheet count is open, rotation can also save a sheet. At equal capacity, `--maximize-size` stays upright unless you explicitly pass `--min-gain` to trade orientation for a larger size. Use `--angles 0` to require upright artwork.
 - For a requested range, try the preferred size first, then the lower end. A second attempt with `--border 3 --gap 3` can fit more motifs. Use dm’s live print preview to verify spacing. If the requested size and count still leave any unplaced design, ask which constraint to change.
 - Check every layout or manifest’s `unplaced` list and inspect each preview. Use a fresh output directory and keep the original input paths available until rendering finishes.
 - The composer writes a composite for review and a `*-layers` folder for each sheet. Upload those uniquely named 300 dpi full-bleed layers to dm. Each contains one motif at its packed coordinates. The layer render also clears detached pixels of alpha 1–8 introduced by resampling and normalizes fully transparent RGB.

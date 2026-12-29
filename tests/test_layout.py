@@ -74,6 +74,26 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(layout["unplaced"], [])
         self.assertTrue(all(p["angle"] == 0 for p in layout["stickers"]))
 
+    def test_rotation_requires_capacity_improvement_by_default(self):
+        shape = Image.new("RGBA", (40, 80), "red")
+        source = self.root / "tall.png"
+        shape.save(source)
+        args = (source, "--sheet", "100x60", "--pages", 1, "--out", self.out)
+
+        self.command("nest.py", *args, "--maximize-size")
+        upright = self.read("layout.json")
+        self.assertEqual(upright["stickers"][0]["angle"], 0)
+
+        self.command("nest.py", *args, "--maximize-size", "--min-gain", "0.03")
+        larger = self.read("layout.json")
+        self.assertGreater(larger["short_mm"], upright["short_mm"])
+        self.assertIn(larger["stickers"][0]["angle"], (90, 270))
+
+        self.command("nest.py", *args, "--short", 39)
+        fixed = self.read("layout.json")
+        self.assertEqual(fixed["unplaced"], [])
+        self.assertIn(fixed["stickers"][0]["angle"], (90, 270))
+
     def test_default_short_side_is_50mm(self):
         self.pack("--pages", 1)
         self.assertEqual(self.read("layout.json")["short_mm"], 50)

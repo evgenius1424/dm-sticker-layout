@@ -114,8 +114,9 @@ def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial
                         scores = (xs + ys) * height + ys
                     first = scores.argmin()
                     x, y, score = int(xs[first]), int(ys[first]), int(scores[first])
-                if best is None or (score, h * w) < best[0]:
-                    best = (score, h * w), angle, x, y, cells, cx, cy, art_w, art_h
+                rank = score, angle != 0, h * w
+                if best is None or rank < best[0]:
+                    best = rank, angle, x, y, cells, cx, cy, art_w, art_h
             if best is None:
                 continue
             if index == len(boards):
@@ -169,17 +170,27 @@ def feasible(stickers, short, angles, sheet, radii, pages, tries, deadline, allo
         result = pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial, deadline)
         if result is None:
             continue
-        if best is None or quality(result) < quality(best):
+        if best is None or trial_quality(result) < trial_quality(best):
             best = result
         layouts, unplaced = result
         if not unplaced and (pages is not None or len(layouts) == 1):
-            break
+            if not allow_partial or rotation_count(result) == 0 or 0 not in angles:
+                break
     return best
 
 
 def quality(result):
     layouts, unplaced = result
     return len(unplaced), len(layouts)
+
+
+def rotation_count(result):
+    layouts, _ = result
+    return sum(placement["angle"] != 0 for layout in layouts for placement in layout)
+
+
+def trial_quality(result):
+    return (*quality(result), rotation_count(result))
 
 
 def search(stickers, angles, args, radii):
@@ -256,7 +267,8 @@ def main():
     parser.add_argument("--gap", type=nonnegative, default=4, help="gap between estimated cuts in mm")
     parser.add_argument("--smooth", type=nonnegative, default=4, help="contour closing radius in mm")
     parser.add_argument("--angles", type=angles_list, default="0,90,180,270")
-    parser.add_argument("--min-gain", type=nonnegative, default=0.03, help="relative size gain to favor rotation")
+    parser.add_argument("--min-gain", type=nonnegative,
+                        help="allow rotation in maximize-size mode for this relative size gain")
     parser.add_argument("--tries", type=int, default=12, help="packing attempts per candidate size")
     parser.add_argument("--budget", type=positive, default=30, help="seconds per search (upright and allowed angles)")
     parser.add_argument("--out", type=Path, default=Path("."))
@@ -288,12 +300,14 @@ def main():
     upright = search(stickers, [0], args, radii) if 0 in args.angles else None
     best, mode = upright, "upright"
     complete_on_target = upright and not upright[1][1] and (args.pages is not None or len(upright[1][0]) == 1)
-    if args.angles != [0] and (args.maximize_size or not complete_on_target):
+    try_rotation = not complete_on_target or (args.maximize_size and args.min_gain is not None)
+    if args.angles != [0] and try_rotation:
         rotated = search(stickers, args.angles, args, radii)
         if rotated and (
             upright is None
             or quality(rotated[1]) < quality(upright[1])
-            or (args.maximize_size and rotated[0] >= upright[0] * (1 + args.min_gain))
+            or (args.maximize_size and args.min_gain is not None
+                and rotated[0] > upright[0] and rotated[0] >= upright[0] * (1 + args.min_gain))
         ):
             best, mode = rotated, "rotated"
     if best is None:
