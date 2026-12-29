@@ -1,33 +1,140 @@
-# dm Sticker Layout
+# dm Sticker Layout — AI-powered sticker printing at dm Foto
 
-Turn a folder of PNGs into **dm Foto sticker sheets**. Choose a sticker size or sheet count, and ask the skill to upload and align the result when you’re ready.
+**From a folder of PNGs to real, die-cut stickers at your local dm — just by asking your AI assistant.**
 
-## Install
+Clean your artwork, fit it onto sticker sheets, let the assistant upload and align every motif in the dm Foto editor, and get the actual pickup QR code for printing at the photo terminal. No more manually dragging, resizing or positioning stickers in the editor.
 
-Requires Node.js 22.20+ for the installer. Run this once and select your assistant when prompted.
+Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](skills/dm-sticker-layout/LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](#requirements)
+[![Agent skill](https://img.shields.io/badge/Agent_Skill-dm--sticker--layout-6E56CF.svg)](skills/dm-sticker-layout/SKILL.md)
+
+[**Get started**](#get-started) · [See how it works](#how-it-works) · [Clean artwork](#standalone-sticker-cleaner)
+
+## Give your stickers a life outside the screen
+
+You've designed a collection of stickers — perhaps with an AI image generator, a drawing app, or your own artwork. Getting beautiful physical stickers shouldn't mean spending an evening fighting a photo editor.
+
+This skill bridges that gap: it combines image processing, automatic sheet layout and browser automation into a single, conversational print workflow.
+
+> Clean the stickers in my Downloads/Stickers folder, fit them onto as few dm sticker sheets as possible at a 50 mm short side, and show me the result.
+
+Then, when you're happy with the previews:
+
+> Prepare the Express self-printing order at my chosen dm store.
+
+Your assistant can take care of the repetitive work. Review the basket and authorize the purchase when you're ready, then take the real QR code or Abholcode to the dm photo station.
+
+## What makes it different?
+
+| | Capability |
+| --- | --- |
+| **Clean artwork** | Inspect transparency, detect faint disconnected pixels, repair qualifying edge contamination and trim unwanted gray fringe around an intentional white sticker border. |
+| **Intelligent sheet layout** | Pack mixed shapes and sizes efficiently, preserve proportions, choose sticker size or sheet count, and report any artwork that does not fit. |
+| **Print-ready output** | Render review composites and individual 300 DPI full-bleed PNG layers for precise placement in the dm editor. |
+| **Automatic editor placement** | Batch-upload motifs, align them to the bleed and reset crop zoom instead of manually placing each sticker. |
+| **Quality verification** | Check dm's actual preview for readable artwork, complete motifs and separate cut contours before checkout. |
+| **Express ordering and pickup** | Prepare and verify the basket and intended store, submit only an authorized purchase, and retrieve the real pickup QR code and Abholcode. |
+
+## Get started
+
+### 1. Install the agent skill
 
 ```sh
 npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit
 ```
 
-If the installer offers `find-skills`, choose **No**. It is an optional add-on from the installer.
+Select your AI assistant when prompted. If the installer offers `find-skills`, select **No** unless you also want that optional add-on.
 
-Then ask your assistant:
+### 2. Ask your assistant
 
-> Make sticker sheets from the PNGs in ~/Downloads/Stickers and show me what fits.
+Use natural language instead of learning a new UI:
 
-When you ask to order, the skill uses dm Express self-printing and retrieves the QR code and Abholcode for the photo terminal.
+| I want to… | Example prompt |
+| --- | --- |
+| Check whether my images are ready to print | “Inspect all PNGs in ~/Downloads/Stickers for transparency noise and white-edge artifacts.” |
+| Repair imperfect white borders | “Clean up the gray fringe around my stickers, but preserve their white borders and artwork.” |
+| Fit a whole collection | “Pack these stickers onto two dm sheets. Try a short side of 45–50 mm.” |
+| Prepare a real print order | “Upload the sheets to dm Foto Express, verify the preview and prepare checkout for my chosen store.” |
+| Print at a photo terminal | “Place the order I have approved and get me the QR code and Abholcode.” |
 
-[Skill](skills/dm-sticker-layout/SKILL.md) · [MIT license](skills/dm-sticker-layout/LICENSE)
+The default sticker size is **50 mm on the short side**. You can specify a different size, a fixed number of sheets or a range. Originals are preserved.
 
-## Clean transparency
+### Requirements
 
-Python 3.9+ is required. Install Pillow, NumPy and SciPy with `python -m pip install -r skills/dm-sticker-layout/scripts/requirements.txt`, then run:
+- Node.js 22.20+ for the skill installer.
+- Python 3.9+ for the image cleanup, packing and rendering scripts.
+- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and ordering).
+- Internet access for installation, uploads and checkout. Express Freiform must be available at your selected dm store.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["Your PNG / WebP artwork"] --> B["Analyse transparency & clean working copies"]
+    B --> C["Pack motifs & render print-ready PNGs"]
+    C --> D["Batch upload & align in dm Foto Express"]
+    D --> E["Verify artwork & cut contours"]
+    E --> F["Review basket & authorize purchase"]
+    F --> G["Order confirmation → QR code / Abholcode"]
+    G --> H["Print at the dm photo terminal"]
+```
+
+The workflow can stop at any stage: use the skill solely to clean or lay out artwork, prepare a basket, or complete an authorized order. You do not need to order anything to use the local tools.
+
+### Why transparency matters
+
+A sticker can look flawless on screen but still contain nearly invisible pixels beyond its intended silhouette. Gray fringes, detached alpha noise and contaminated transparent edges can also be difficult to spot against a white background.
+
+The cleaner makes these issues inspectable before printing. It writes lossless RGBA PNGs and detailed diagnostics, including before/after composites on light and dark backgrounds, amplified alpha, component locations, and a pixel difference map.
+
+The goal is to preserve the artwork, fine lettering and intentional white die-cut rim — not to erase every white or translucent pixel. Finally, the assistant checks the vendor's actual cut-contour preview, because pixel cleanup alone cannot guarantee a perfect physical cut.
+
+## Standalone sticker cleaner
+
+You don't need to install an agent skill to use the image-cleaning utility.
 
 ```sh
+git clone https://github.com/evgenius1424/dm-sticker-layout.git
+cd dm-sticker-layout
+python -m pip install -r skills/dm-sticker-layout/scripts/requirements.txt
 python clean_stickers.py ./originals --output ./print-ready --mode print-safe
 ```
 
-Use `--mode conservative` to retain edge colours, or `--mode analyse-only` to write diagnostics without a print image. PNG and WebP files are supported, including recursive directories. Output must be outside an input directory; existing results and original files are never overwritten. For each file the utility writes a lossless RGBA PNG, JSON alpha histogram, component locations and changed-pixel counts, plus before/after composites, amplified alpha and a difference map. Use `--help` for adjustable thresholds.
+Choose the cleanup mode that matches the artwork:
 
-The cleaner only removes small, faint detached components away from the largest silhouette. Print-safe adjusts the colour of qualifying near-white translucent exterior edge pixels; it does not remove a baked-in white outline. Use `--mode white-rim` for unwanted gray fringe around a deliberately white border. It trims a narrow exterior band next to solid white and may soften even opaque gray pixels in that band. Fully transparent RGB values are made white. Review diagnostics and the dm preview before printing; no automatic method can guarantee a perfect cut or that every modified translucent pixel is unwanted. PNG output preserves source DPI where present and embeds the source ICC profile, or assumes and tags sRGB when the input has no profile; it does not transform colours between profiles.
+| Mode | Purpose |
+| --- | --- |
+| `analyse-only` | Generate diagnostics without modifying the artwork or writing a print PNG. |
+| `conservative` | Remove qualifying small, faint detached components and normalize hidden RGB while retaining visible edge colors. |
+| `print-safe` | Also repair qualifying near-white, translucent exterior edge colors. |
+| `white-rim` | Trim a narrow unwanted gray fringe next to a deliberate solid white rim. Review carefully: even opaque gray pixels in that band may be affected. |
+
+Supports PNG and WebP files, including recursive directories. Output must be outside the input directory; neither originals nor existing results are overwritten. Source DPI is retained where present. The PNG output embeds the original ICC profile, or assumes and tags sRGB when no profile exists; it does not convert colors between profiles.
+
+Use `python clean_stickers.py --help` for adjustable thresholds. Always inspect the diagnostics and the final dm preview. Cleanup is deliberately conservative, and an intentional detail may resemble unwanted noise.
+
+## Built for real-world sticker printing
+
+- **Human approval stays in the loop.** A binding purchase requires explicit authorization of the verified basket and total.
+- **Express, not lab pickup.** The chosen product is Freiform Sticker Express-Abholung for self-printing at a dm photo terminal. Regular lab pickup with a delivery date is not a substitute.
+- **No silent omissions.** Unplaced artwork or unavailable Express service must be reported, not silently dropped or replaced.
+- **Browser automation, not an official dm API.** The skill operates the live dm Foto editor and checkout, so changes to the site or access challenges may require intervention.
+- **No guaranteed perfect cut.** Image diagnostics and contour previews help catch issues, but the vendor determines the final cut; test prints can still be worthwhile.
+
+## Documentation
+
+- [Agent skill instructions](skills/dm-sticker-layout/SKILL.md)
+- [Image cleanup and alpha diagnostics](skills/dm-sticker-layout/references/artwork.md)
+- [Sheet packing, rendering and command-line setup](skills/dm-sticker-layout/references/setup.md)
+- [dm Foto editor automation and recovery](skills/dm-sticker-layout/references/editor.md)
+- [Express checkout and QR-code retrieval](skills/dm-sticker-layout/references/ordering.md)
+
+## License & affiliation
+
+Released under the [MIT License](skills/dm-sticker-layout/LICENSE).
+
+An independent, open-source project for makers, sticker collectors, artists and anyone who wants to **print custom stickers at dm** without manually assembling sticker sheets. It is not affiliated with or endorsed by dm or CEWE.
+
+If this saves you an evening of arranging stickers, consider giving the repository a **star** — or [share feedback](https://github.com/evgenius1424/dm-sticker-layout/issues) about your print results.
