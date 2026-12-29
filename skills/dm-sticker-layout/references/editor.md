@@ -1,6 +1,13 @@
 # dm Foto editor checklist
 
-Use the shared browser. Each distinct sheet needs a separate project. The configurator’s **Anzahl** control orders copies of the same design. A desktop-width browser gives the frame handles and crop controls room to stay visible. In a fresh profile, the cookie dialog can intercept clicks. Choose **Nur technisch notwendige** to continue with essential cookies.
+## Batch placement
+
+1. Open a fresh Express project per distinct sheet from the [Express configurator](https://foto.dm.de/onsite/freiform-sticker-konfigurator.html) → **Weiter**. Use a desktop-width viewport. Verify any store prompt against the requested branch.
+2. Open **Fotos**, then upload the sheet’s entire `*-layers` folder in one file-input action. Pass the individual PNG paths to `.panel-toolbar-button.ed-cw-file-select input[type=file]` when several inputs are present. Dismiss an upload tip if it blocks the editor.
+3. Evaluate [editor.js](../scripts/editor.js) in the editor and append `dmSticker.placeSheet(["exact-first.png", "exact-second.png"])` using the uploaded basenames. One call inserts the frames, aligns them to the bleed and resets crop zoom. If interrupted after placement starts, inspect the existing frames before retrying. Resume individual placements with the manual sequence below or start a fresh project.
+4. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. If a white rim makes dm clip lettering, compare a minimally tinted working copy and use it only if the preview preserves the full motif. Continue to the [basket flow](ordering.md) after preview verification.
+
+## Manual placement and recovery
 
 1. Open the **Freiform Sticker Express-Abholung** landscape editor and use its geometry from [setup](setup.md#pack-and-render).
 2. Open **Fotos**, then **Fotos hinzufügen** or the add-photos toolbar button. Upload the transparent sheet PNG and wait for its thumbnail. If using a browser driver, scope the upload to the active file input. The populated toolbar and empty-panel placeholders can each expose one. On the populated panel, use `.panel-toolbar-button.ed-cw-file-select input[type=file]` if this selector still matches the active uploader. Dismiss the first-upload **Ok** tip if it overlays controls.
@@ -11,7 +18,7 @@ Use the shared browser. Each distinct sheet needs a separate project. The config
 
 If dm drops motifs from a multi-motif PNG, split the rendered sheet into per-motif PNGs with the same full bleed canvas and each motif at its packed coordinates. Insert and align each PNG in a separate photo frame. Remove any empty placeholder frame. Check the actual print preview for clipped lettering or missing details, even when the contour count matches.
 
-## Optional browser automation helper
+## Individual frame helper
 
 Paste [editor.js](../scripts/editor.js) into the editor page with the active browser’s JavaScript evaluation tool after upload, then call `dmSticker.place("sheet-01.png")` and `await dmSticker.fitBleed()`. The helper uses current SVG geometry and pointer events on the editor’s handles. Generic element drags can miss these handles. After a reload, paste the helper again. If it reports a missing element or the frame misses the bleed, follow the visible controls in steps 3–4. Keep the panel and viewport stable during the resize.
 

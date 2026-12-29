@@ -12,30 +12,16 @@ Reuse a compatible virtual environment or create one with `python3 -m venv ENV` 
 
 ```sh
 python -m pip install -r SKILL_DIR/scripts/requirements.txt
-python SKILL_DIR/scripts/nest.py INPUT --out OUTPUT
-python SKILL_DIR/scripts/compose.py OUTPUT/layout.json
+python SKILL_DIR/scripts/nest.py INPUT --sheet 152.125x100.987 --pages N --out OUTPUT
+python SKILL_DIR/scripts/compose.py OUTPUT/manifest.json --bleed 2 --layers
 ```
 
-For multiple sheets, pass `OUTPUT/manifest.json` to the composer instead. It writes one upload PNG into each sheet directory. With one sheet, the composer writes `OUTPUT/page.png`. Use a fresh output directory for each run. Keep the input PNGs in place until rendering finishes.
+Replace `N` with the requested sheet count. If the packer writes a single `OUTPUT/layout.json`, pass that file to the composer. Omit `--pages` when the user leaves sheet count open. The observed Express trim is 152.125 × 100.987 mm with 2 mm bleed per side. Verify the live editor if the geometry changes.
 
-| Request | Packer option |
-| --- | --- |
-| 4 cm short side | `--short 40` |
-| Two nonempty sheets, with overflow reported | `--pages 2` |
-| Resize all artwork to fit two sheets | `--maximize-size --pages 2` |
-| Upright designs only | `--angles 0` |
-| Landscape paper | `--sheet 170x126` |
-
-Read `unplaced` from the generated layout or manifest to identify overflow. The size uses the artwork bounds at alpha greater than 8/255. The scripts trim padding outside those bounds. Preview PNGs show estimated cut lines. Print PNGs are transparent at 300 dpi. Pass the Express bleed explicitly to the composer.
-
-For **Express Freiform**, the observed landscape editor has approximately 152.125 × 100.987 mm trim and 2 mm bleed per side. Verify the current editor geometry before relying on these values. Pack and render with matching dimensions and bleed, for example:
-
-```sh
-python SKILL_DIR/scripts/nest.py INPUT --sheet 152.125x100.987 --pages 2 --out OUTPUT
-python SKILL_DIR/scripts/compose.py OUTPUT/manifest.json --bleed 2
-```
-
-Choose the page count based on the request. With a fixed page count, check for unplaced designs; do not silently shrink them. Each different sheet needs its own Express project.
+- Use `--short MM` for a specified size. The packer defaults to 50 mm and tries upright placement first. Use `--angles 0` when sheet orientation matters.
+- For a requested range, try the preferred size first, then the lower end. A second attempt with `--border 3 --gap 3` can fit more motifs. Use dm’s live print preview to verify spacing. If the requested size and count still leave any unplaced design, ask which constraint to change.
+- Check every layout or manifest’s `unplaced` list and inspect each preview. Use a fresh output directory and keep the original input paths available until rendering finishes.
+- The composer writes a composite for review and a `*-layers` folder for each sheet. Upload those uniquely named 300 dpi full-bleed layers to dm. Each contains one motif at its packed coordinates. The layer render also clears detached pixels of alpha 1–8 introduced by resampling and normalizes fully transparent RGB.
 
 ## Upload and align in dm Foto
 

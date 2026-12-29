@@ -39,17 +39,58 @@ window.dmSticker = (() => {
     pointer("pointerup", x + dx, y + dy);
   }
 
-  const waitForEditor = () => new Promise(resolve => setTimeout(resolve, 650));
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const waitForEditor = () => pause(650);
+  const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
+  const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
+    .reverse().find(image => image.alt.endsWith(` ${filename}.`));
+
+  async function waitFor(getElement, label) {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const element = getElement();
+      if (element) return element;
+      await pause(125);
+    }
+    return required(null, label);
+  }
 
   return {
     place(filename) {
-      const thumbnail = required([...document.querySelectorAll("[role=option] img")]
-        .reverse().find(image => image.alt.endsWith(` ${filename}.`)), filename);
-      const frameButton = required(document.querySelector(
-        '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]'),
-      "Leere Fotofläche hinzufügen");
-      frameButton.click();
-      thumbnail.click();
+      const photo = required(thumbnail(filename), filename);
+      required(document.querySelector(frameControl), "Leere Fotofläche hinzufügen").click();
+      photo.click();
+    },
+
+    async placeSheet(filenames) {
+      const svg = required(page(), "product page");
+      if (svg.querySelector(".sg-cw-select-photo-itembox")) {
+        throw new Error("Open a blank project before placing a sheet.");
+      }
+      if (!filenames.length || new Set(filenames).size !== filenames.length) {
+        throw new Error("Supply distinct uploaded filenames for one sheet.");
+      }
+      for (const filename of filenames) {
+        if (!document.querySelector(frameControl)) {
+          required(document.querySelector('button[title="Fotofläche hinzufügen und Fotos finden"]'),
+            "Fotos").click();
+        }
+        await waitFor(() => document.querySelector(frameControl), "Fotofläche");
+        await waitFor(() => thumbnail(filename), filename);
+        this.place(filename);
+        await waitFor(() => svg.querySelector("rect.hit-area.bottomRight"), "resize handle");
+        await waitForEditor();
+        await this.fitBleed();
+        required(document.querySelector('button[title="Vergrößern, Ausschnitt wählen"]'),
+          "crop button").click();
+        const slider = await waitFor(() => document.querySelector('input[type="range"].slider-light'),
+          "Zoomstufe einstellen");
+        slider.value = slider.min;
+        for (const type of ["input", "change"]) slider.dispatchEvent(new Event(type, { bubbles: true }));
+        required(document.querySelector('button[title="Übernehmen und Modus verlassen"]'),
+          "apply crop").click();
+        await waitForEditor();
+      }
+      return this.inspect();
     },
 
     async fitBleed() {
@@ -81,6 +122,10 @@ window.dmSticker = (() => {
         frame: frame && box(frame),
         artwork: artworks.length ? box(artworks[0]) : null,
         artworkCount: artworks.length,
+        frames: svg.querySelectorAll(".sg-cw-select-photo-itembox").length,
+        placeholders: [...svg.querySelectorAll(".sg-cw-select-photo-itembox image")].filter(element =>
+          (element.getAttribute("href") || element.getAttribute("xlink:href") || "").includes("default-image")
+        ).length,
         contours: cuts.reduce((count, path) => count + (path.getAttribute("d")?.match(/[Mm]/g)?.length || 0), 0),
       };
     },
