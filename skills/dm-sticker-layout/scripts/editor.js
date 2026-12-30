@@ -83,11 +83,45 @@ window.dmSticker = (() => {
     return [...svg.querySelectorAll(".sg-cw-select-photo-itembox image")];
   }
 
-  function checkBleed(result) {
-    const { bleed, frame, artwork } = result;
-    if (!fitsBleed(bleed, frame) || !fitsBleed(bleed, artwork)) {
-      throw new Error("Frame or artwork does not reach the expected bleed. Inspect this frame before continuing.");
+  const cropButton = 'button[title="Vergrößern, Ausschnitt wählen"]';
+  const cropSlider = 'input[type="range"].slider-light';
+  const applyCrop = 'button[title="Übernehmen und Modus verlassen"]';
+  const selectedPhoto = svg => svg.querySelector("svg.sg-cw-avatar image");
+
+  async function resetCrop(svg, fast) {
+    if (!document.querySelector(applyCrop)) {
+      required(document.querySelector(cropButton), "crop button").click();
     }
+    const slider = await waitFor(() => document.querySelector(cropSlider), "Zoomstufe einstellen");
+    slider.value = slider.min;
+    for (const type of ["input", "change"]) slider.dispatchEvent(new Event(type, { bubbles: true }));
+    if (fast) {
+      await waitFor(() => {
+        const image = selectedPhoto(svg);
+        return image && fitsBleed(bleedBox(), box(image));
+      }, "minimum crop geometry");
+    }
+    required(document.querySelector(applyCrop), "apply crop").click();
+    // The closed dialog can precede dm's crop commit.
+    await waitForEditor();
+    await waitFor(() => !document.querySelector(applyCrop), "crop mode to close");
+  }
+
+  function cropMatches(result) {
+    return fitsBleed(result.bleed, result.frame) && fitsBleed(result.bleed, result.artwork);
+  }
+
+  function alignmentDetails(result) {
+    const delta = bounds => bounds && Object.fromEntries(
+      edges.map(edge => [edge, Math.round((bounds[edge] - result.bleed[edge]) * 10) / 10]),
+    );
+    return {
+      frames: result.frames,
+      placeholders: result.placeholders,
+      contours: result.contours,
+      frameDeltaPx: delta(result.frame),
+      artworkDeltaPx: delta(result.artwork),
+    };
   }
 
   return {
@@ -105,60 +139,73 @@ window.dmSticker = (() => {
       if (!filenames.length || new Set(filenames).size !== filenames.length) {
         throw new Error("Supply distinct uploaded filenames for one sheet.");
       }
-      for (const filename of filenames) {
-        if (!document.querySelector(frameControl)) {
-          required(document.querySelector('button[title="Fotofläche hinzufügen und Fotos finden"]'),
-            "Fotos").click();
-        }
-        await waitFor(() => document.querySelector(frameControl), "Fotofläche");
-        await waitFor(() => thumbnail(filename), filename);
-        const previousImage = svg.querySelector("svg.sg-cw-avatar image");
-        this.place(filename);
-        await waitFor(() => svg.querySelector("rect.hit-area.bottomRight"), "resize handle");
-        if (fast) {
-          await waitFor(() => {
-            const image = svg.querySelector("svg.sg-cw-avatar image");
-            const url = image?.getAttribute("href") || image?.getAttribute("xlink:href");
-            return url?.startsWith("https:") && image !== previousImage && !url.includes("default-image");
-          }, filename + " uploaded in selected frame", 15000);
-        } else {
-          await waitForEditor();
-        }
-        await this.fitBleed({ fast });
-        required(document.querySelector('button[title="Vergrößern, Ausschnitt wählen"]'),
-          "crop button").click();
-        const slider = await waitFor(() => document.querySelector('input[type="range"].slider-light'),
-          "Zoomstufe einstellen");
-        slider.value = slider.min;
-        for (const type of ["input", "change"]) slider.dispatchEvent(new Event(type, { bubbles: true }));
-        if (fast) {
-          await waitFor(() => {
-            const image = svg.querySelector("svg.sg-cw-avatar image");
-            return image && fitsBleed(bleedBox(), box(image));
-          }, "minimum crop geometry");
-        }
-        required(document.querySelector('button[title="Übernehmen und Modus verlassen"]'),
-          "apply crop").click();
-        // dm can overwrite the crop after the dialog closes. Let it commit before selecting another frame.
-        await waitForEditor();
-        if (fast) {
-          await waitFor(() => !document.querySelector('button[title="Übernehmen und Modus verlassen"]'),
-            "crop mode to close");
-          checkBleed(this.inspect());
-          const placed = sheetArtworks(svg);
-          if (!placed.every(image => fitsBleed(bleedBox(), box(image)))) {
-            throw new Error("An earlier frame lost its crop. Inspect existing frames before continuing.");
+      const timings = [];
+      const started = performance.now();
+      for (const [index, filename] of filenames.entries()) {
+        const timing = { filename, frame: index + 1, cropRetry: false };
+        const frameStart = performance.now();
+        try {
+          if (!document.querySelector(frameControl)) {
+            required(document.querySelector('button[title="Fotofläche hinzufügen und Fotos finden"]'),
+              "Fotos").click();
           }
+          await waitFor(() => document.querySelector(frameControl), "Fotofläche");
+          await waitFor(() => thumbnail(filename), filename);
+          const previousImage = selectedPhoto(svg);
+          this.place(filename);
+          await waitFor(() => svg.querySelector("rect.hit-area.bottomRight"), "resize handle");
+          if (fast) {
+            await waitFor(() => {
+              const image = selectedPhoto(svg);
+              const url = image?.getAttribute("href") || image?.getAttribute("xlink:href");
+              return url?.startsWith("https:") && image !== previousImage && !url.includes("default-image");
+            }, filename + " uploaded in selected frame", 15000);
+          } else {
+            await waitForEditor();
+          }
+          timing.photoReadyMs = Math.round(performance.now() - frameStart);
+          const fitStart = performance.now();
+          await this.fitBleed({ fast });
+          timing.alignMs = Math.round(performance.now() - fitStart);
+          const cropStart = performance.now();
+          try {
+            await resetCrop(svg, fast);
+            if (!cropMatches(this.inspect())) throw new Error("Committed crop misses bleed");
+          } catch (error) {
+            const state = this.inspect();
+            if (!selectedPhoto(svg) || !fitsBleed(state.bleed, state.frame) ||
+                state.frames !== index + 1 || state.placeholders) throw error;
+            timing.cropRetry = true;
+            await resetCrop(svg, false);
+            if (!cropMatches(this.inspect())) throw new Error("Crop retry misses bleed", { cause: error });
+          }
+          timing.cropMs = Math.round(performance.now() - cropStart);
+          const placed = sheetArtworks(svg);
+          if (placed.length !== index + 1 || !placed.every(image => fitsBleed(bleedBox(), box(image)))) {
+            throw new Error("An earlier frame lost its crop");
+          }
+        } catch (error) {
+          const details = JSON.stringify(alignmentDetails(this.inspect()));
+          throw new Error(`Frame ${index + 1} (${filename}): ${error.message}. ${details}`, { cause: error });
         }
+        timings.push(timing);
       }
-      if (fast) {
-        await waitFor(() => this.inspect().contours >= filenames.length, "dm cut contours", 10000);
-        const placed = sheetArtworks(svg);
-        if (placed.length !== filenames.length || !placed.every(image => fitsBleed(bleedBox(), box(image)))) {
-          throw new Error("Sheet artwork changed while dm generated the contours. Inspect before preview.");
-        }
+
+      const contourStart = performance.now();
+      await waitFor(() => this.inspect().contours >= filenames.length, "dm cut contours", 10000);
+      const placed = sheetArtworks(svg);
+      if (placed.length !== filenames.length || !placed.every(image => fitsBleed(bleedBox(), box(image)))) {
+        throw new Error("Sheet artwork changed while dm generated the contours. Inspect before preview.");
       }
-      return this.inspect();
+      const result = this.inspect();
+      return {
+        ...result,
+        expectedContours: filenames.length,
+        contourCountMatches: result.contours === filenames.length,
+        timings,
+        contourWaitMs: Math.round(performance.now() - contourStart),
+        elapsedMs: Math.round(performance.now() - started),
+      };
     },
 
     async fitBleed({ fast = false } = {}) {
@@ -179,6 +226,41 @@ window.dmSticker = (() => {
       bleed = bleedBox();
       await resize("bottomRight", bleed.right, bleed.bottom, true);
       return this.inspect();
+    },
+
+    measureCuts({ widthMm = 152.125, heightMm = 100.987, bleedMm = 2, sampleMm = 0.25 } = {}) {
+      if (![widthMm, heightMm, sampleMm].every(value => Number.isFinite(value) && value > 0) ||
+          !Number.isFinite(bleedMm) || bleedMm < 0) {
+        throw new Error("Provide positive trim dimensions and sample spacing, and nonnegative bleed.");
+      }
+      const bleed = bleedBox();
+      const xMm = (widthMm + 2 * bleedMm) / (bleed.right - bleed.left);
+      const yMm = (heightMm + 2 * bleedMm) / (bleed.bottom - bleed.top);
+      const round = value => Math.round(value * 1000) / 1000;
+      const paths = [...page().querySelectorAll('path[stroke="#FF00FF" i]')];
+      const contours = paths.flatMap(path => {
+        const transform = required(path.getScreenCTM(), "cut path screen transform");
+        return (path.getAttribute("d")?.match(/[Mm][^Mm]+/g) || []).map((commands) => {
+          const subpath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          subpath.setAttribute("d", commands);
+          const length = subpath.getTotalLength();
+          // Bound sampling by the largest physical scale of the transformed path.
+          const scale = Math.hypot(transform.a * xMm, transform.b * yMm,
+            transform.c * xMm, transform.d * yMm);
+          const count = Math.max(12, Math.ceil(length * scale / sampleMm));
+          if (length <= 0 || !Number.isFinite(count) || count > 10000) {
+            throw new Error("Cut path cannot be sampled at the requested spacing.");
+          }
+          return Array.from({ length: count }, (_, index) => {
+            const point = subpath.getPointAtLength(length * index / count).matrixTransform(transform);
+            return [
+              round((point.x - bleed.left) * xMm - bleedMm),
+              round((point.y - bleed.top) * yMm - bleedMm),
+            ];
+          });
+        });
+      });
+      return { trimMm: [widthMm, heightMm], sampleMm, contours };
     },
 
     inspect() {

@@ -23,6 +23,23 @@ Use a different output directory for each run. Batch input is recursive. `analys
 
 The cleaner uses 8-neighbour connectivity; reported disconnected components are not automatically defects. Defaults are deliberately conservative and may leave noise connected to the main shape or more visible/larger detached fragments. A near-white edge can be intentional artwork; print-safe can alter those translucent RGB values. Adjust thresholds only after inspection. If the desired result requires removing a pre-existing white outline, use a separate image-editing or segmentation method and compare carefully; do not strip white globally. Never overwrite the original. These checks do not establish that a dm terminal will generate the desired cut contour: verify its preview and, if needed, a test print.
 
+## Exact upload PNG preflight and targeted gray-rim cleanup
+
+Run preflight after the last crop, rotation, scaling or export. Pass the file that will actually be uploaded, or a directory containing those PNGs. Preflight accepts single-frame PNGs, scans directories recursively for PNGs, and writes diagnostics without exporting a replacement. Match the report's `sha256` to the upload file if there are multiple working copies.
+
+```sh
+python SKILL_DIR/scripts/clean_stickers.py EXACT_UPLOAD.png --output PREFLIGHT --mode preflight --fail-on-findings
+python SKILL_DIR/scripts/clean_stickers.py INPUT.png --output CLEANED --mode targeted-gray-rim
+```
+
+Status 2 means the exact file needs review for gray-rim candidates, nonwhite hidden RGB, or disconnected pixels. Review intentional artwork against the source before proceeding. A zero status still requires the visual proof.
+
+Open `gray-rim-candidates.png` to locate the white marks in the mask. The `gray_rim_candidates` report lists pixel counts, bounds and thresholds. The scan looks for horizontal or vertical runs up to three pixels wide that lead directly from exterior transparency to solid opaque white backing. It requires neutral gray and a 3×3 block of nearly white backing. This can find gray still connected to the main shape. A clear mask can miss thicker, darker, coloured or irregular defects. Check the full perimeter and interior on both white and dark backgrounds regardless of the count.
+
+Use `targeted-gray-rim` on a working copy after confirming the candidates are unwanted fringe around an intentional white rim. The mode applies conservative cleanup plus the targeted repair. It converts the marked gray to white and reduces its opacity according to the original brightness. Narrow intentional gray details along a white edge can meet the same conditions. Compare the candidate mask, difference map and full-resolution composites against the original. If the result loses any content, return to the saved source. Preflight the final exported replacement again.
+
+Keep the exact upload PNGs and their diagnostics for each attempt. A clean local preflight only describes those PNGs. Inspect every motif in dm's print preview after placement or re-upload, including lettering and artwork inside the contour. If a new gray trace, speck or cut defect appears there, record the affected sheet and motif, preserve the last accepted upload and layout, and verify any replacement in a fresh preview. Stop before adding the batch to the basket if an artifact is visible or a sheet remains unverified.
+
 ## Solid-white rim proof
 
 Use a working copy when dm removes content even though the upload has the complete artwork. The test changes alpha handling and preserves the appearance on white. Keep the approved source as the comparison reference.

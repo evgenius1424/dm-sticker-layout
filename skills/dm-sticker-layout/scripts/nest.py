@@ -60,13 +60,32 @@ def load_calibration(path, files, short, sheet):
     return contours
 
 
+def load_sizes(path, files):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise ValueError(f"{path}: expected an object mapping artwork paths to short sides in mm")
+    sizes = {}
+    for name, size in data.items():
+        artwork = (path.parent / name).resolve()
+        if artwork not in files or artwork in sizes:
+            raise ValueError(f"{path}: unknown or repeated packing input: {artwork}")
+        if type(size) not in (int, float) or not 0 < size <= 1000:
+            raise ValueError(f"{path}: expected a short side between 0 and 1000 mm for {artwork}")
+        sizes[artwork] = size
+    missing = files - sizes.keys()
+    if missing:
+        raise ValueError(f"{path}: missing sizes for " + ", ".join(sorted(str(item) for item in missing)))
+    return sizes
+
+
 class Sticker:
-    def __init__(self, path, contours=None):
+    def __init__(self, path, contours=None, fixed_short=None):
         self.path = path
         self.image = load_artwork(path)
         self.width, self.height = self.image.size
         self.masks = {}
         self.contours = contours or {}
+        self.fixed_short = fixed_short
 
     def mask(self, short, angle, border, smooth, half_gap):
         if angle in self.masks:
@@ -127,11 +146,16 @@ class Sticker:
 
 
 def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial, deadline):
-    order = sorted(stickers, key=lambda s: -s.width * s.height)
+    def artwork_area(sticker):
+        if sticker.fixed_short is not None:
+            return sticker.fixed_short * sticker.fixed_short * max(sticker.width, sticker.height) / min(sticker.width, sticker.height)
+        return sticker.width * sticker.height
+
+    order = sorted(stickers, key=artwork_area, reverse=True)
     if allow_partial and pages is not None and trial == 1:
         order.reverse()
     elif trial:
-        order.sort(key=lambda s: -s.width * s.height * rng.uniform(0.5, 1.5))
+        order.sort(key=lambda sticker: -artwork_area(sticker) * rng.uniform(0.5, 1.5))
     metric = rng.choice(("down", "across", "diagonal")) if trial else "down"
     width, height = map(int, sheet)
     boards = [np.zeros((height, width), dtype=np.float32)]
@@ -142,20 +166,21 @@ def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial
     for sticker in order:
         if time.monotonic() >= deadline:
             return None
+        motif_short = sticker.fixed_short if sticker.fixed_short is not None else short
         candidates = []
         for angle in angles:
             # At right angles, avoid rasterizing artwork that already exceeds the sheet.
-            long_side = short * max(sticker.width, sticker.height) / min(sticker.width, sticker.height)
+            long_side = motif_short * max(sticker.width, sticker.height) / min(sticker.width, sticker.height)
             if long_side > np.hypot(width, height) + 1:
                 continue
             if angle % 90 == 0:
                 w, h = sticker.width, sticker.height
                 if angle % 180:
                     w, h = h, w
-                factor = short / min(w, h)
+                factor = motif_short / min(w, h)
                 if w * factor > width + 0.25 or h * factor > height + 0.25:
                     continue
-            mask = sticker.mask(short, angle, *radii)
+            mask = sticker.mask(motif_short, angle, *radii)
             if mask is not None and mask[0].shape[0] <= height and mask[0].shape[1] <= width:
                 candidates.append((angle, mask))
         page_order = list(range(len(boards)))
@@ -193,7 +218,7 @@ def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial
             h, w = cells.shape
             boards[index][y:y + h, x:x + w] += cells
             layouts[index].append(dict(
-                file=str(sticker.path), name=sticker.path.name, angle=angle, short_mm=short,
+                file=str(sticker.path), name=sticker.path.name, angle=angle, short_mm=motif_short,
                 art_w_mm=art_w, art_h_mm=art_h, cx_mm=x + cx, cy_mm=y + cy,
                 x_mm=x, y_mm=y, _size=(w, h),
             ))
@@ -330,6 +355,7 @@ def main():
     parser.add_argument("--pages", type=int, help="requested number of nonempty sheets")
     sizing = parser.add_mutually_exclusive_group()
     sizing.add_argument("--short", type=positive, help="fixed artwork short side in mm (default: 50)")
+    sizing.add_argument("--sizes", type=Path, help="JSON mapping every input file to its exact short side in mm")
     sizing.add_argument("--maximize-size", action="store_true", help="find a large common size that fits every input")
     parser.add_argument("--sheet", type=sheet_size, default="126x170", help="trimmed dimensions in mm")
     parser.add_argument("--border", type=nonnegative, default=4, help="estimated cut offset in mm")
@@ -359,13 +385,16 @@ def main():
         parser.error(f"--pages must be between 1 and the number of inputs ({len(files)})")
     if max(args.border, args.gap, args.smooth) > max(args.sheet):
         parser.error("cut border, gap and smoothing must be within the sheet dimensions")
+    if args.sizes and args.calibration:
+        parser.error("--calibration uses one fixed size and cannot be combined with --sizes")
     if args.tries < 1:
         parser.error("--tries must be positive")
 
     try:
         files = [path.resolve() for path in files]
         contours = load_calibration(args.calibration, set(files), args.short, args.sheet) if args.calibration else {}
-        stickers = [Sticker(path, contours.get(path)) for path in files]
+        sizes = load_sizes(args.sizes, set(files)) if args.sizes else {}
+        stickers = [Sticker(path, contours.get(path), sizes.get(path)) for path in files]
     except (OSError, ValueError) as error:
         parser.error(str(error))
     radii = args.border, args.smooth, args.gap / 2
@@ -389,6 +418,8 @@ def main():
                     "Try more sheets, a smaller size, more angles, or a longer search.\n")
 
     short, (layouts, unplaced) = best
+    if args.sizes:
+        short = None
     sheet_count = len(layouts)
     by_path = {str(sticker.path): sticker for sticker in stickers}
     written = []
@@ -396,7 +427,7 @@ def main():
         output = args.out if sheet_count == 1 else args.out / f"sheet-{index:02d}"
         output.mkdir(parents=True, exist_ok=True)
         render_preview(layout, args.sheet, radii, output / "preview.png", by_path)
-        data = dict(mode="fixed" if args.short is not None else mode, short_mm=short,
+        data = dict(mode="mixed" if args.sizes else ("fixed" if args.short is not None else mode), short_mm=short,
                     sheet_mm=args.sheet, border=args.border, gap=args.gap,
                     smooth=args.smooth, stickers=layout)
         if sheet_count == 1:
@@ -412,8 +443,9 @@ def main():
             "unplaced": unplaced,
         }
         (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    size_summary = "specified per-motif sizes" if args.sizes else f"common short side {short:.2f} mm"
     print(f"{len(files) - len(unplaced)}/{len(files)} stickers on {sheet_count} sheet(s), "
-          f"common short side {short:.2f} mm ({mode})")
+          f"{size_summary} ({mode})")
     if args.pages is not None and sheet_count != args.pages:
         print(f"Requested {args.pages} nonempty sheets, produced {sheet_count}.")
     for path in unplaced:

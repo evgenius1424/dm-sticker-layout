@@ -86,6 +86,24 @@ class LayoutTest(unittest.TestCase):
         result = self.pack("--short", 41, "--calibration", calibration, success=False)
         self.assertIn("calibration short_mm must match the fixed artwork size", result.stderr)
 
+    def test_mixed_sizes_compose_and_reject_missing_inputs(self):
+        sizes = self.root / "sizes.json"
+        expected = {p.name: size for p, size in zip(sorted(self.art.glob("*.png")), [42, 34, 20])}
+        data = {str(self.art.name + "/" + name): size for name, size in expected.items()}
+        sizes.write_text(json.dumps(data))
+        self.pack("--sizes", sizes, "--pages", 1, "--angles", 0, "--gap", 2)
+        layout = self.read("layout.json")
+        self.assertEqual(layout["mode"], "mixed")
+        self.assertIsNone(layout["short_mm"])
+        self.assertEqual(layout["unplaced"], [])
+        self.assertEqual({p["name"]: p["short_mm"] for p in layout["stickers"]}, expected)
+        self.command("compose.py", self.out / "layout.json", "--layers")
+        self.assertEqual(len(list((self.out / "page-layers").glob("*.png"))), 3)
+        data.pop(next(iter(data)))
+        sizes.write_text(json.dumps(data))
+        result = self.pack("--sizes", sizes, success=False)
+        self.assertIn("missing sizes for", result.stderr)
+
     def test_auto_pages_and_explicit_two_pages_cover_every_input(self):
         for args in [(), ("--pages", 2)]:
             with self.subTest(args=args):

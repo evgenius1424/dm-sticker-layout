@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -81,6 +82,84 @@ class CleanerTest(unittest.TestCase):
         self.assertTrue(np.array_equal(cleaned[10:38, 10:38], artwork[10:38, 10:38]))
         self.assertTrue(np.array_equal(cleaned[8, 24], artwork[8, 24]))
         self.assertTrue(np.array_equal(cleaned[3, 35], artwork[3, 35]))
+
+    def gray_rim_fixture(self):
+        artwork = np.full((56, 64, 4), 255, dtype=np.uint8)
+        artwork[:, :, 3] = 0
+        artwork[10:46, 10:54] = [255, 255, 255, 255]
+        artwork[8:10, 18:25] = [190, 191, 190, 255]
+        artwork[9, 31:35] = [208, 208, 208, 64]
+        artwork[9, 40] = [190, 170, 150, 255]
+        artwork[17:22, 16:19] = [190, 190, 190, 255]  # interior lettering
+        artwork[22:25, 16:19, 3] = 0  # enclosed opening beside lettering
+        artwork[24:31, 10:17] = [190, 190, 190, 255]  # broad artwork at edge
+        artwork[4, 25] = [190, 190, 190, 255]  # detached detail
+        Image.fromarray(artwork).save(self.path)
+        return artwork
+
+    def test_preflight_fingerprints_exact_png_and_maps_connected_gray(self):
+        artwork = self.gray_rim_fixture()
+        artwork[0, 0, :3] = 0  # hidden RGB must be reported without rewriting
+        Image.fromarray(artwork).save(self.path)
+        payload = self.path.read_bytes()
+        result = self.run_cli(self.path, '--output', self.output, '--mode', 'preflight',
+                              '--fail-on-findings', success=False)
+        self.assertEqual(result.returncode, 2)
+        diagnostics = self.output / 'sticker-diagnostics'
+        report = json.loads((diagnostics / 'report.json').read_text())
+        self.assertEqual(self.path.read_bytes(), payload)
+        self.assertIsNone(report['output'])
+        self.assertFalse((self.output / 'sticker.png').exists())
+        self.assertEqual(report['sha256'], hashlib.sha256(payload).hexdigest())
+        self.assertEqual(report['input']['nonwhite_transparent_pixels'], 1)
+        self.assertEqual(report['input'], report['output_analysis'])
+        self.assertEqual(report['gray_rim_candidates']['pixels'], 18)
+        with Image.open(diagnostics / 'gray-rim-candidates.png') as image:
+            mask = np.array(image) == 255
+        expected = np.zeros(artwork.shape[:2], dtype=bool)
+        expected[8:10, 18:25] = True
+        expected[9, 31:35] = True
+        np.testing.assert_array_equal(mask, expected)
+
+    def test_targeted_cleanup_changes_only_mapped_pixels(self):
+        artwork = self.gray_rim_fixture()
+        self.run_cli(self.path, '--output', self.output, '--mode', 'targeted-gray-rim')
+        target = self.output / 'sticker.png'
+        with Image.open(target) as image:
+            cleaned = np.array(image)
+        expected = artwork.copy()
+        expected[8:10, 18:25] = [255, 255, 255, 120]
+        expected[9, 31:35] = [255, 255, 255, 44]
+        np.testing.assert_array_equal(cleaned, expected)
+        diagnostics = self.output / 'sticker-diagnostics'
+        report = json.loads((diagnostics / 'report.json').read_text())
+        self.assertEqual(report['changes']['trimmed_fringe_pixels'], 18)
+        check = self.root / 'recheck'
+        self.run_cli(target, '--output', check, '--mode', 'preflight')
+        report = json.loads((check / 'sticker-diagnostics/report.json').read_text())
+        self.assertEqual(report['gray_rim_candidates']['pixels'], 0)
+
+    def test_default_and_conservative_are_equivalent_with_connected_gray(self):
+        artwork = self.gray_rim_fixture()
+        explicit = self.root / 'explicit'
+        self.run_cli(self.path, '--output', self.output)
+        self.run_cli(self.path, '--output', explicit, '--mode', 'conservative')
+        for directory in (self.output, explicit):
+            with Image.open(directory / 'sticker.png') as image:
+                np.testing.assert_array_equal(np.array(image), artwork)
+        default_report = json.loads((self.output / 'sticker-diagnostics/report.json').read_text())
+        explicit_report = json.loads((explicit / 'sticker-diagnostics/report.json').read_text())
+        default_report.pop('output')
+        explicit_report.pop('output')
+        self.assertEqual(default_report, explicit_report)
+
+    def test_preflight_rejects_non_png_and_animated_png(self):
+        Image.fromarray(self.original).save(self.path, format='WEBP', lossless=True)
+        self.run_cli(self.path, '--output', self.output, '--mode', 'preflight', success=False)
+        frame = Image.fromarray(self.original)
+        frame.save(self.path, save_all=True, append_images=[frame.transpose(Image.Transpose.FLIP_LEFT_RIGHT)])
+        self.run_cli(self.path, '--output', self.output, '--mode', 'preflight', success=False)
+        self.assertFalse(self.output.exists())
 
     def test_analyse_and_webp_batch_leave_sources_unchanged(self):
         second = self.originals / 'second.webp'
