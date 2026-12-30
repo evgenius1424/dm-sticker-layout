@@ -23,6 +23,37 @@ Replace `N` with the requested sheet count. If the packer writes a single `OUTPU
 - Check every layout or manifest’s `unplaced` list and inspect each preview. Use a fresh output directory and keep the original input paths available until rendering finishes.
 - The composer writes a composite for review and a `*-layers` folder for each sheet. Upload those uniquely named 300 dpi full-bleed layers to dm. Each contains one motif at its packed coordinates. The layer render also clears detached pixels of alpha 1–8 introduced by resampling and normalizes fully transparent RGB.
 
+## Pack with measured cuts
+
+For a fixed-size layout, pass `--calibration cuts.json` to use cut silhouettes you measured from the dm editor. Start with a visible, unclipped magenta outline for an isolated motif at the intended size, angle and upload padding. Use the same cleaned artwork and layer preparation as the run you are calibrating. A merged outline represents multiple motifs and cannot be assigned to one.
+
+Measure the displayed trim and use its physical width and height to convert display coordinates to millimeters. Trace the center of the magenta stroke in order around the cut, including concavities. Subtract the placed artwork center before converting each point. That center is the center of the alpha-cropped source before rotation, carried through rotation and placement. For a non-right angle, use the placement center rather than the center of the tight visible bounds. Positive x is right and positive y is down. Record the clockwise angle used by `nest.py` relative to the input artwork, including any rotation baked into the uploaded layer.
+
+Save the trace as a version 1 JSON file. The coordinates below illustrate the format.
+
+```json
+{
+  "version": 1,
+  "short_mm": 40,
+  "motifs": [
+    {
+      "file": "cleaned/motif.png",
+      "angle": 0,
+      "points_mm": [[-22, -27], [21, -25], [22, 27], [-18, 26], [-22, 9]]
+    }
+  ]
+}
+```
+
+```sh
+python SKILL_DIR/scripts/nest.py INPUT --sheet 152.125x100.987 --short 40 --calibration cuts.json --out OUTPUT
+```
+
+- Paths are relative to the calibration file or absolute. Each path must identify a packing input. Supply one simple closed outline per file and angle. The final point is connected to the first automatically.
+- The calibration size must match `--short` or the 50 mm default. Use a separate capture for each size. Each trace applies to its recorded angle, and the packer estimates cuts for unsampled angles and motifs. Use `--angles 0` for upright-only measurements. Layout entries for motifs in the calibration file record `cut_source` as `measured` or `estimated`.
+- Measured outlines already include dm's cut offset. `--border` and `--smooth` apply to estimated cuts. The packer reserves clearance using `--gap` and includes any visible artwork outside the traced cut in its occupied area.
+- The preview shows the outline used for each placement. Tracing precision, rasterization, orientation and upload padding can affect the result. Verify the magenta contours, the artwork and the trim in dm’s live print preview before proceeding.
+
 ## Upload and align in dm Foto
 
 Use the shared browser and follow the [Express editor checklist](editor.md). Continue to [Express ordering and pickup](ordering.md) when requested.

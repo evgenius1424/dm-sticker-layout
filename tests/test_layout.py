@@ -53,6 +53,39 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(page.size, (1370, 1370))
             self.assertEqual(page.getpixel((0, 0))[3], 0)
 
+    def test_measured_cuts_change_packing_and_preview_at_the_sampled_size(self):
+        calibration = self.root / "cuts.json"
+        motifs = [
+            {"file": str(source.relative_to(self.root)), "angle": 0,
+             "points_mm": [[-21, -27], [20.5, -27], [20.5, 27], [-21, 27]]}
+            for source in sorted(self.art.glob("*.png"))[:2]
+        ]
+        calibration.write_text(json.dumps({"version": 1, "short_mm": 40, "motifs": motifs}))
+        args = (self.art, "--sheet", "90x70", "--pages", 1, "--short", 40,
+                "--gap", 0, "--out", self.out)
+
+        self.command("nest.py", *args, "--angles", 0)
+        self.assertEqual(len(self.read("layout.json")["stickers"]), 1)
+
+        self.command("nest.py", *args, "--angles", 0, "--calibration", calibration)
+        layout = self.read("layout.json")
+        self.assertEqual([p["cut_source"] for p in layout["stickers"]], ["measured", "measured"])
+        self.assertEqual([Path(path).name for path in layout["unplaced"]], ["sticker-2.png"])
+        for placement in layout["stickers"]:
+            self.assertAlmostEqual(placement["cx_mm"] - placement["x_mm"], 21.25)
+        with Image.open(self.out / "preview.png") as preview:
+            self.assertIn((224, 0, 163), preview.getdata())
+        self.command("compose.py", self.out / "layout.json")
+
+        self.command("nest.py", *args, "--angles", 180, "--calibration", calibration)
+        layout = self.read("layout.json")
+        self.assertEqual(len(layout["stickers"]), 1)
+        self.assertEqual(layout["stickers"][0]["cut_source"], "estimated")
+        self.assertEqual(layout["stickers"][0]["angle"], 180)
+
+        result = self.pack("--short", 41, "--calibration", calibration, success=False)
+        self.assertIn("calibration short_mm must match the fixed artwork size", result.stderr)
+
     def test_auto_pages_and_explicit_two_pages_cover_every_input(self):
         for args in [(), ("--pages", 2)]:
             with self.subTest(args=args):

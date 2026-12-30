@@ -2,12 +2,13 @@
 """Pack transparent PNG artwork onto one or more sticker sheets."""
 import argparse
 import json
+import math
 import random
 import time
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from scipy.signal import fftconvolve
 
@@ -17,32 +18,98 @@ MASK_PPM = 4  # Model the contour on a sub-millimetre grid.
 PREVIEW_PPM = 5
 
 
+def load_calibration(path, files, short, sheet):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("version") != 1:
+        raise ValueError(f"{path}: expected calibration version 1")
+    if short is None or data.get("short_mm") != short:
+        raise ValueError(f"{path}: calibration short_mm must match the fixed artwork size")
+    entries = data.get("motifs")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError(f"{path}: expected a nonempty motifs list")
+
+    contours = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("file"), str):
+            raise ValueError(f"{path}: every motif needs an artwork file")
+        artwork = (path.parent / entry["file"]).resolve()
+        angle = entry.get("angle")
+        points = entry.get("points_mm")
+        if artwork not in files:
+            raise ValueError(f"{path}: calibrated artwork is not a packing input: {artwork}")
+        if type(angle) is not int or not 0 <= angle < 360:
+            raise ValueError(f"{path}: expected an integer angle from 0 to 359 for {artwork}")
+        if not isinstance(points, list) or len(points) < 3 or any(
+            not isinstance(point, list) or len(point) != 2 or any(
+                type(value) not in (int, float) or not -max(sheet) <= value <= max(sheet)
+                for value in point
+            )
+            for point in points
+        ):
+            raise ValueError(f"{path}: expected at least three finite, in-range [x, y] points for {artwork}")
+        area = math.fsum(
+            x * next_y - y * next_x
+            for (x, y), (next_x, next_y) in zip(points, points[1:] + points[:1])
+        )
+        if area == 0:
+            raise ValueError(f"{path}: zero-area polygon for {artwork} at {angle} degrees")
+        by_angle = contours.setdefault(artwork, {})
+        if angle in by_angle:
+            raise ValueError(f"{path}: duplicate calibration for {artwork} at {angle} degrees")
+        by_angle[angle] = points
+    return contours
+
+
 class Sticker:
-    def __init__(self, path):
+    def __init__(self, path, contours=None):
         self.path = path
         self.image = load_artwork(path)
         self.width, self.height = self.image.size
         self.masks = {}
+        self.contours = contours or {}
 
     def mask(self, short, angle, border, smooth, half_gap):
         if angle in self.masks:
             return self.masks[angle]
 
         image = scale_artwork(self.image, short, angle, MASK_PPM)
-        padding = int(np.ceil((border + smooth + half_gap) * MASK_PPM)) + 4
-        alpha = np.pad(np.asarray(image.getchannel("A")) > 8, padding)
+        measured = self.contours.get(angle)
+        alpha = np.asarray(image.getchannel("A")) > 8
         if not alpha.any():
             return None
 
         def grow(mask, radius):
             return ndi.distance_transform_edt(~mask) <= radius * MASK_PPM
 
-        contour = ndi.binary_fill_holes(grow(alpha, border))
-        if smooth:
-            closed = ndi.distance_transform_edt(grow(contour, smooth)) > smooth * MASK_PPM
-            contour |= closed
+        if measured is None:
+            padding = int(np.ceil((border + smooth + half_gap) * MASK_PPM)) + 4
+            left_pad = top_pad = padding
+            alpha = np.pad(alpha, padding)
+            contour = ndi.binary_fill_holes(grow(alpha, border))
+            if smooth:
+                closed = ndi.distance_transform_edt(grow(contour, smooth)) > smooth * MASK_PPM
+                contour |= closed
+            occupied = contour
+        else:
+            # The display measurement is already in its final orientation and includes the cut offset.
+            points = [
+                (round(image.width / 2 + x * MASK_PPM), round(image.height / 2 + y * MASK_PPM))
+                for x, y in measured
+            ]
+            xs, ys = zip(*points)
+            padding = int(np.ceil(half_gap * MASK_PPM)) + 4
+            left_pad = padding + max(0, -min(xs))
+            top_pad = padding + max(0, -min(ys))
+            right_pad = padding + max(0, max(xs) - image.width + 1)
+            bottom_pad = padding + max(0, max(ys) - image.height + 1)
+            alpha = np.pad(alpha, ((top_pad, bottom_pad), (left_pad, right_pad)))
+            raster = Image.new("1", (alpha.shape[1], alpha.shape[0]))
+            ImageDraw.Draw(raster).polygon([(x + left_pad, y + top_pad) for x, y in points], fill=1)
+            contour = np.asarray(raster)
+            occupied = contour | alpha
+
         # Reserve a sub-millimetre allowance for differences at export resolution.
-        footprint = grow(contour, half_gap + 1 / MASK_PPM)
+        footprint = grow(occupied, half_gap + 1 / MASK_PPM)
         ys, xs = np.where(footprint)
         left, top = xs.min(), ys.min()
         crop = np.s_[top:ys.max() + 1, left:xs.max() + 1]
@@ -52,8 +119,8 @@ class Sticker:
             stamp.shape[0] // MASK_PPM, MASK_PPM,
             stamp.shape[1] // MASK_PPM, MASK_PPM,
         ).any(axis=(1, 3))
-        cx = (image.width / 2 + padding - left) / MASK_PPM
-        cy = (image.height / 2 + padding - top) / MASK_PPM
+        cx = (image.width / 2 + left_pad - left) / MASK_PPM
+        cy = (image.height / 2 + top_pad - top) / MASK_PPM
         result = cells, cx, cy, image.width / MASK_PPM, image.height / MASK_PPM, contour[crop]
         self.masks[angle] = result
         return result
@@ -130,6 +197,8 @@ def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial
                 art_w_mm=art_w, art_h_mm=art_h, cx_mm=x + cx, cy_mm=y + cy,
                 x_mm=x, y_mm=y, _size=(w, h),
             ))
+            if sticker.contours:
+                layouts[index][-1]["cut_source"] = "measured" if angle in sticker.contours else "estimated"
             break
         else:
             if not allow_partial:
@@ -266,6 +335,7 @@ def main():
     parser.add_argument("--border", type=nonnegative, default=4, help="estimated cut offset in mm")
     parser.add_argument("--gap", type=nonnegative, default=4, help="gap between estimated cuts in mm")
     parser.add_argument("--smooth", type=nonnegative, default=4, help="contour closing radius in mm")
+    parser.add_argument("--calibration", type=Path, help="local measured cut polygons for a fixed artwork size")
     parser.add_argument("--angles", type=angles_list, default="0,90,180,270")
     parser.add_argument("--min-gain", type=nonnegative,
                         help="allow rotation in maximize-size mode for this relative size gain")
@@ -293,7 +363,9 @@ def main():
         parser.error("--tries must be positive")
 
     try:
-        stickers = [Sticker(path.resolve()) for path in files]
+        files = [path.resolve() for path in files]
+        contours = load_calibration(args.calibration, set(files), args.short, args.sheet) if args.calibration else {}
+        stickers = [Sticker(path, contours.get(path)) for path in files]
     except (OSError, ValueError) as error:
         parser.error(str(error))
     radii = args.border, args.smooth, args.gap / 2
