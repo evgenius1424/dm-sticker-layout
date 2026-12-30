@@ -1,5 +1,13 @@
 # Artwork cleanup
 
+## Required checks for print orders
+
+- Review every source diagnostic, then inspect every exact upload file at full resolution over light and dark backgrounds. Include handoff exports. Re-run the analysis on the upload files and verify that fully transparent pixels use white RGB. Review faint disconnected pixels and verify that any remaining islands are intentional.
+- If you find stray pixels, gray fringe, halos or clipped details, tell the user which filenames or sheets are affected, what you observed, and which fix you recommend before continuing. Distinguish visible defects from diagnostic findings such as hidden RGB. Recommend conservative cleanup for unwanted faint specks or hidden RGB, white-rim cleanup for verified gray fringe on an intentional white rim, or correcting crop and placement for clipped artwork. Clean working copies and regenerate the affected upload layers. Compare the result against the source at full resolution. Preserve intentional white rims, detached details and lettering, and recheck size and spacing if cleanup changes the silhouette.
+- Check every dm print preview for visible artifacts and extra, doubled or merged cut contours. Re-upload corrected layers and verify the resulting preview again. If any motif or preview still fails or cannot be inspected, stop before adding the batch to the basket or submitting it.
+
+## Diagnostics and cleanup modes
+
 Analyse every PNG and WebP before packing. Read the alpha histogram, `near_invisible_outside_main`, `visible_components_outside_largest`, `nonwhite_transparent_pixels`, and the transparent-region report. Inspect the amplified alpha and the image on light and dark backgrounds, especially around the perimeter and intentional detached details. Component counts alone do not prove defects: faint or disconnected pixels can be antialiasing or artwork, and hidden RGB is valid PNG data. A file without transparency may have a solid background; identify it as such rather than claiming the cleaner can remove it.
 
 When analysis or visual inspection suggests unwanted faint noise, fringe or non-white hidden RGB, explain the findings and recommend cleaning a copy. Use `conservative` for faint disconnected noise and hidden RGB; suggest `print-safe` only if a near-white outer edge appears contaminated and the user wants it repaired. If preparing artwork for printing is already requested, continue with the appropriate cleanup and show the result rather than asking permission for a routine reversible edit. State that analysis does not prove what caused a physical printing defect.
