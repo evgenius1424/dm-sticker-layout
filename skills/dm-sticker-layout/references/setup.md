@@ -26,3 +26,9 @@ Replace `N` with the requested sheet count. If the packer writes a single `OUTPU
 ## Upload and align in dm Foto
 
 Use the shared browser and follow the [Express editor checklist](editor.md). Continue to [Express ordering and pickup](ordering.md) when requested.
+
+## Enlarge after a clean proof
+
+Use the last visually verified dm layout as the baseline. Record the visible artwork short side of each motif in millimeters, the accepted upload angle, and the minimum cut-to-cut and cut-to-trim gaps. Compute the preview scale using the visible trim dimensions. Measure between the magenta paths at their closest points. White space in the middle cannot establish clearance along the sheet edges.
+
+Try a larger common size if the user requests uniform sizing. Otherwise also try enlarging individual motifs whose neighbors and trim leave room. Move motifs into open areas before shrinking the whole sheet. Use contour geometry to choose candidates, preserve proportions and verified orientations, and keep the required sheet and design counts. A bounded packer result is a candidate size. Confirm each revised sheet in dm and report the last clean sizes and tightest measured gaps.
