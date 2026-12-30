@@ -104,6 +104,28 @@ class LayoutTest(unittest.TestCase):
         result = self.pack("--sizes", sizes, success=False)
         self.assertIn("missing sizes for", result.stderr)
 
+    def test_mixed_measured_mode_uses_recorded_sizes_and_angles(self):
+        names = sorted(self.art.glob("*.png"))
+        sizes = self.root / "sizes.json"
+        sizes.write_text(json.dumps({str(p): size for p, size in zip(names, [42, 34, 20])}))
+        cuts = self.root / "cuts.json"
+        entries = [
+            {"file": str(p), "short_mm": size, "angle": angle,
+             "points_mm": [[-20, -23], [20, -23], [20, 23], [-20, 23]]}
+            for p, size, angle in zip(names, [42, 34], [0, 90])
+        ]
+        cuts.write_text(json.dumps({"version": 2, "motifs": entries}))
+        flags = ("--sizes", sizes, "--calibration", cuts, "--measured-only", "--pages", 1, "--gap", 2)
+        self.pack(*flags)
+        layout = self.read("layout.json")
+        self.assertEqual({p["name"]: (p["short_mm"], p["angle"], p["cut_source"])
+                          for p in layout["stickers"]},
+                         {names[0].name: (42, 0, "measured"), names[1].name: (34, 90, "measured")})
+        self.assertEqual(layout["unplaced"], [str(names[2].resolve())])
+        entries[0]["short_mm"] = 41
+        cuts.write_text(json.dumps({"version": 2, "motifs": entries}))
+        self.assertIn("calibration short_mm must match", self.pack(*flags, success=False).stderr)
+
     def test_auto_pages_and_explicit_two_pages_cover_every_input(self):
         for args in [(), ("--pages", 2)]:
             with self.subTest(args=args):

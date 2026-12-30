@@ -18,12 +18,15 @@ MASK_PPM = 4  # Model the contour on a sub-millimetre grid.
 PREVIEW_PPM = 5
 
 
-def load_calibration(path, files, short, sheet):
+def load_calibration(path, files, short, sheet, sizes):
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("version") != 1:
-        raise ValueError(f"{path}: expected calibration version 1")
-    if short is None or data.get("short_mm") != short:
+    if not isinstance(data, dict) or data.get("version") not in (1, 2):
+        raise ValueError(f"{path}: expected calibration version 1 or 2")
+    version = data["version"]
+    if version == 1 and (sizes or short is None or data.get("short_mm") != short):
         raise ValueError(f"{path}: calibration short_mm must match the fixed artwork size")
+    if version == 2 and short is None and not sizes:
+        raise ValueError(f"{path}: measured contours require fixed artwork sizes")
     entries = data.get("motifs")
     if not isinstance(entries, list) or not entries:
         raise ValueError(f"{path}: expected a nonempty motifs list")
@@ -37,6 +40,8 @@ def load_calibration(path, files, short, sheet):
         points = entry.get("points_mm")
         if artwork not in files:
             raise ValueError(f"{path}: calibrated artwork is not a packing input: {artwork}")
+        if version == 2 and entry.get("short_mm") != sizes.get(artwork, short):
+            raise ValueError(f"{path}: calibration short_mm must match the fixed size for {artwork}")
         if type(angle) is not int or not 0 <= angle < 360:
             raise ValueError(f"{path}: expected an integer angle from 0 to 359 for {artwork}")
         if not isinstance(points, list) or len(points) < 3 or any(
@@ -79,13 +84,14 @@ def load_sizes(path, files):
 
 
 class Sticker:
-    def __init__(self, path, contours=None, fixed_short=None):
+    def __init__(self, path, contours=None, fixed_short=None, measured_only=False):
         self.path = path
         self.image = load_artwork(path)
         self.width, self.height = self.image.size
         self.masks = {}
         self.contours = contours or {}
         self.fixed_short = fixed_short
+        self.measured_only = measured_only
 
     def mask(self, short, angle, border, smooth, half_gap):
         if angle in self.masks:
@@ -169,6 +175,8 @@ def pack(stickers, short, angles, sheet, radii, pages, allow_partial, rng, trial
         motif_short = sticker.fixed_short if sticker.fixed_short is not None else short
         candidates = []
         for angle in angles:
+            if sticker.measured_only and angle not in sticker.contours:
+                continue
             # At right angles, avoid rasterizing artwork that already exceeds the sheet.
             long_side = motif_short * max(sticker.width, sticker.height) / min(sticker.width, sticker.height)
             if long_side > np.hypot(width, height) + 1:
@@ -361,7 +369,8 @@ def main():
     parser.add_argument("--border", type=nonnegative, default=4, help="estimated cut offset in mm")
     parser.add_argument("--gap", type=nonnegative, default=4, help="gap between estimated cuts in mm")
     parser.add_argument("--smooth", type=nonnegative, default=4, help="contour closing radius in mm")
-    parser.add_argument("--calibration", type=Path, help="local measured cut polygons for a fixed artwork size")
+    parser.add_argument("--calibration", type=Path, help="local measured cut polygons for fixed artwork sizes")
+    parser.add_argument("--measured-only", action="store_true", help="pack only measured file, size and angle combinations")
     parser.add_argument("--angles", type=angles_list, default="0,90,180,270")
     parser.add_argument("--min-gain", type=nonnegative,
                         help="allow rotation in maximize-size mode for this relative size gain")
@@ -385,16 +394,16 @@ def main():
         parser.error(f"--pages must be between 1 and the number of inputs ({len(files)})")
     if max(args.border, args.gap, args.smooth) > max(args.sheet):
         parser.error("cut border, gap and smoothing must be within the sheet dimensions")
-    if args.sizes and args.calibration:
-        parser.error("--calibration uses one fixed size and cannot be combined with --sizes")
+    if args.measured_only and not args.calibration:
+        parser.error("--measured-only requires --calibration")
     if args.tries < 1:
         parser.error("--tries must be positive")
 
     try:
         files = [path.resolve() for path in files]
-        contours = load_calibration(args.calibration, set(files), args.short, args.sheet) if args.calibration else {}
         sizes = load_sizes(args.sizes, set(files)) if args.sizes else {}
-        stickers = [Sticker(path, contours.get(path), sizes.get(path)) for path in files]
+        contours = load_calibration(args.calibration, set(files), args.short, args.sheet, sizes) if args.calibration else {}
+        stickers = [Sticker(path, contours.get(path), sizes.get(path), args.measured_only) for path in files]
     except (OSError, ValueError) as error:
         parser.error(str(error))
     radii = args.border, args.smooth, args.gap / 2
