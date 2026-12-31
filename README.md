@@ -2,7 +2,7 @@
 
 **From a folder of PNGs to real, die-cut stickers at your local dm — just by asking your AI assistant.**
 
-Clean your artwork, fit it onto sticker sheets, let the assistant upload and align every motif in the dm Foto editor, and get the actual pickup QR code for printing at the photo terminal. No more manually dragging, resizing or positioning stickers in the editor.
+Clean your artwork, fit it onto sticker sheets, let the assistant upload and align every motif in the dm Foto editor, then finish checkout on dm and use the pickup code dm gives you at the photo terminal. No more manually dragging, resizing or positioning stickers in the editor.
 
 Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
@@ -24,7 +24,7 @@ Then, when you're happy with the previews:
 
 > Prepare the Express self-printing order at my chosen dm store.
 
-Your assistant can take care of the repetitive work. Review the basket and authorize the purchase when you're ready, then take the real QR code or Abholcode to the dm photo station.
+Your assistant can take care of the repetitive work. Review the basket and complete checkout directly with dm. Use the QR code or Abholcode from dm’s confirmation or email at the photo station.
 
 ## What makes it different?
 
@@ -35,7 +35,7 @@ Your assistant can take care of the repetitive work. Review the basket and autho
 | **Print-ready output** | Render review composites and individual 300 DPI full-bleed PNG layers for precise placement in the dm editor. |
 | **Automatic editor placement** | Batch-upload motifs, align them to the bleed and reset crop zoom instead of manually placing each sticker. |
 | **Quality verification** | Check dm's actual preview for readable artwork, complete motifs and separate cut contours before checkout. |
-| **Express ordering and pickup** | Prepare and verify the basket and intended store, submit only an authorized purchase, and retrieve the real pickup QR code and Abholcode. |
+| **Express ordering and pickup** | Prepare and verify the basket and intended store so you can complete checkout directly with dm. |
 
 ## Get started
 
@@ -57,7 +57,7 @@ Use natural language instead of learning a new UI:
 | Repair imperfect white borders | “Clean up the gray fringe around my stickers, but preserve their white borders and artwork.” |
 | Fit a whole collection | “Pack these stickers onto two dm sheets. Try a short side of 45–50 mm.” |
 | Prepare a real print order | “Upload the sheets to dm Foto Express, verify the preview and prepare checkout for my chosen store.” |
-| Print at a photo terminal | “Place the order I have approved and get me the QR code and Abholcode.” |
+| Print at a photo terminal | “Where do I find my pickup code after I place the order?” |
 
 The default sticker size is **50 mm on the short side**. You can specify a different size, a fixed number of sheets or a range. Originals are preserved.
 
@@ -65,7 +65,7 @@ The default sticker size is **50 mm on the short side**. You can specify a diffe
 
 - Node.js 22.20+ for the skill installer.
 - Python 3.9+ for the image cleanup, packing and rendering scripts.
-- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and ordering).
+- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation).
 - Internet access for installation, uploads and checkout. Express Freiform must be available at your selected dm store.
 
 ## How it works
@@ -76,12 +76,12 @@ flowchart TD
     B --> C["Pack motifs & render print-ready PNGs"]
     C --> D["Batch upload & align in dm Foto Express"]
     D --> E["Verify artwork & cut contours"]
-    E --> F["Review basket & authorize purchase"]
-    F --> G["Order confirmation → QR code / Abholcode"]
+    E --> F["You review the basket & complete checkout on dm"]
+    F --> G["You get the pickup code from dm"]
     G --> H["Print at the dm photo terminal"]
 ```
 
-The workflow can stop at any stage: use the skill solely to clean or lay out artwork, prepare a basket, or complete an authorized order. You do not need to order anything to use the local tools.
+Use the skill to clean or lay out artwork, prepare a basket, or review checkout. You can use the local tools without placing an order.
 
 ### Why transparency matters
 
@@ -117,7 +117,7 @@ Use `python clean_stickers.py --help` for adjustable thresholds. Always inspect 
 
 ## Built for real-world sticker printing
 
-- **Human approval stays in the loop.** A binding purchase requires explicit authorization of the verified basket and total.
+- **Private checkout and pickup.** You submit the purchase yourself on dm and access pickup codes privately through dm.
 - **Express, not lab pickup.** The chosen product is Freiform Sticker Express-Abholung for self-printing at a dm photo terminal. Regular lab pickup with a delivery date is not a substitute.
 - **No silent omissions.** Unplaced artwork or unavailable Express service must be reported, not silently dropped or replaced.
 - **Browser automation, not an official dm API.** The skill operates the live dm Foto editor and checkout, so changes to the site or access challenges may require intervention.
@@ -129,7 +129,7 @@ Use `python clean_stickers.py --help` for adjustable thresholds. Always inspect 
 - [Image cleanup and alpha diagnostics](skills/dm-sticker-layout/references/artwork.md)
 - [Sheet packing, rendering and command-line setup](skills/dm-sticker-layout/references/setup.md)
 - [dm Foto editor automation and recovery](skills/dm-sticker-layout/references/editor.md)
-- [Express checkout and QR-code retrieval](skills/dm-sticker-layout/references/ordering.md)
+- [Express checkout and pickup](skills/dm-sticker-layout/references/ordering.md)
 
 ## License & affiliation
 
