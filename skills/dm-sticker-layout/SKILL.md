@@ -39,6 +39,8 @@ Copy this checklist and track it for multi-step jobs:
 4. **Prepare checkout and hand off.** Follow [Express checkout](references/ordering.md) to verify the basket, selected store and Express fulfillment. Stop before any binding action and hand control to the user to complete checkout directly with dm. The user accesses pickup codes privately in dm’s confirmation or email. Keep confirmation screens and pickup codes outside agent inspection, captures, files and chat.
 5. **Report.** Give size, sheet count, unplaced filenames, artwork output links and the last verified pre-purchase dm screen. Identify any blocked step or placement issue.
 
+Before advancing, [compare each sheet in **Vorschau** with the exact uploaded layout at the same scale](references/editor.md#compare-vorschau-at-the-same-scale).
+
 ## Scripts
 
 Run these rather than reimplementing them. Each supports `--help`. `SKILL_DIR` is the directory containing this file. Run the last command on each `*-layers` folder. Without `uv`, use the [virtual environment setup](references/setup.md#pack-and-render).
