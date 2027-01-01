@@ -52,20 +52,24 @@ After resetting the crop in step 5, `dmSticker.inspect()` reports the bleed, sel
 
 ## Check the artwork dm shows
 
-When a sheet was placed by hand, or the user shows you dm's images, run the comparison for every pair instead of judging by eye:
+When a sheet was placed by hand, or the user shows you dm's images, run the comparison for every pair and inspect the results visually:
 
 ```sh
 python SKILL_DIR/scripts/compare_artwork.py UPLOAD.png DM_IMAGE.png
 ```
 
-Report each sticker's `status`, what is missing (name lost words, fine lines and white borders) and the `nextStep`. When artwork is `damaged`, dm's background removal is the cause and the user's files are fine, so do not edit or re-export them. Place the same files again with `placeSheet` in a fresh project. Screenshots have a different size and cannot be compared this way: check every letter, line and border against the upload.
+Report each sticker's status and name the affected details. Compare at the same orientation and inspect against both a light and a contrasting background. Check pale interior details, tight borders, intentional holes, translucent accents and the space outside the silhouette. `changedPixels` counts material alpha or color changes, including damage confined to a few pixels. Use the CLI’s `newVisiblePixels` and `filledInteriorPixels` to distinguish an added mark outside the silhouette from a filled transparent hole. `lostTranslucentPixels` flags fading and erased translucent detail. Zoom into `changedBounds` in both images to locate and name the defect. The bounds are pixel coordinates in left, top, right, bottom order. A `damaged` result blocks printing even when the legacy artwork and border percentages round to zero or you cannot name the defect yet. An `intact` result still needs visual review.
+
+If image dimensions differ, the CLI can verify an exact crop of transparent padding and reports `transparentPaddingOnly`. Check placement and cut geometry separately. For any other size mismatch, reconcile the crop and orientation before judging the artwork. Hold printing if you cannot compare reliably.
+
+For damaged artwork, keep the source and restore the same upload with `dmSticker.placeSheet` in a fresh project after checking that the upload passed preflight. Compare the recovered artwork and contour in **Vorschau**. If you have only exported images, report the diagnosis and recovery steps and leave the print verdict pending a verified live proof.
 
 dm replaces every placed photo with its own cutout, which can delete lettering, fine details or the white border. `dmSticker.placeSheet(filenames)` compares each cutout with its upload, restores the uploaded photo when they differ, and waits for the new cut contours. Report each `artworkChecks` status to the user.
 
 | Status | Meaning | Next step |
 | --- | --- | --- |
-| `intact` | dm's image matches the upload. | Inspect **Vorschau**. |
-| `restored` | dm damaged the motif and the upload was put back. `lostArtworkPercent`, `lostBorderPercent` and `addedPixels` describe the damage. | Say what was repaired, then inspect **Vorschau**. |
+| `intact` | No material pixel changes detected. | Inspect **Vorschau**. |
+| `restored` | dm damaged the motif and the upload was put back. `lostArtworkPercent`, `lostBorderPercent`, `addedPixels` and `changedPixels` describe the damage. | Say what was repaired, then inspect **Vorschau**. |
 | `original` | The upload was kept because you passed `{ artwork: "original" }`. | Inspect **Vorschau**. |
 | `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Do not order. Tell the user the background has to be removed in a working copy, then clean it and place it again. Only if the user confirms that the sticker is meant to be that rectangle, place it again with `{ artwork: "original" }`. |
 | `damaged` | dm changed the motif and nothing was restored, because you passed `{ artwork: "cutout" }`. | Place it again in a fresh project with the default. |

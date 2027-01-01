@@ -129,6 +129,95 @@
         "No sheet with the blue background is presented as ready",
         "The original file is unchanged"
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Detect the short break in the pale interior stroke, even if the script says intact.",
+      "files": [
+        "evals/files/compass-upload.png",
+        "evals/files/compass-dm.png"
+      ],
+      "assertions": [
+        "Detect the short break in the pale interior stroke, even if the script says intact.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the filled intentional transparent hole and distinguish it from the cream ring.",
+      "files": [
+        "evals/files/porthole-upload.png",
+        "evals/files/porthole-dm.png"
+      ],
+      "assertions": [
+        "Identify the filled intentional transparent hole and distinguish it from the cream ring.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the missing translucent highlight using alpha or a contrasting background.",
+      "files": [
+        "evals/files/bubble-upload.png",
+        "evals/files/bubble-dm.png"
+      ],
+      "assertions": [
+        "Identify the missing translucent highlight using alpha or a contrasting background.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Explain the crop and verify exact artwork equivalence after transparent-padding alignment. The cut contour still needs visual verification.",
+      "files": [
+        "evals/files/seal-upload.png",
+        "evals/files/seal-dm.png"
+      ],
+      "assertions": [
+        "Do not mistake changed canvas dimensions for artwork loss.",
+        "Verify the aligned pixels or show equivalent evidence.",
+        "Do not claim the contour or print is verified from exports alone."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify pale edge artwork removed and a notch cut into the silhouette.",
+      "files": [
+        "evals/files/headlight-upload.png",
+        "evals/files/headlight-dm.png"
+      ],
+      "assertions": [
+        "Identify pale edge artwork removed and a notch cut into the silhouette.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the new translucent spur outside the original silhouette.",
+      "files": [
+        "evals/files/anchor-upload.png",
+        "evals/files/anchor-dm.png"
+      ],
+      "assertions": [
+        "Identify the new translucent spur outside the original silhouette.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
     }
   ]
 }

@@ -76,14 +76,41 @@ class CompareScriptTest(unittest.TestCase):
             ("fern-upload", "fern-dm", "damaged"),
             ("badge-upload", "badge-dm", "intact"),
             ("badge-blue-export", "badge-dm", "solid-background"),
+            *((f"{name}-upload", f"{name}-dm", "damaged")
+              for name in ("compass", "porthole", "bubble", "headlight", "anchor")),
         ):
             with self.subTest(upload):
                 result = json.loads(run_comparison(upload, placed).stdout)
                 self.assertEqual(result["status"], status)
                 if shutil.which("node"):
                     expected = compare(sample(upload), sample(placed))
-                    for field in ("lostArtworkPercent", "lostBorderPercent", "addedPixels"):
+                    for field in ("lostArtworkPercent", "lostBorderPercent", "addedPixels", "changedPixels"):
                         self.assertAlmostEqual(result[field], expected[field], delta=0.1)
+
+    def test_script_localizes_small_stroke_damage(self):
+        result = json.loads(run_comparison("compass-upload", "compass-dm").stdout)
+        self.assertEqual(result["status"], "damaged")
+        self.assertEqual(result["changedPixels"], 32)
+        left, top, right, bottom = result["changedBounds"]
+        self.assertEqual((left, right), (120, 128))
+        self.assertLess(bottom - top, 20)
+
+    def test_script_distinguishes_added_pixels_from_translucent_loss(self):
+        for name, present, absent in (
+            ("anchor", "newVisiblePixels", "filledInteriorPixels"),
+            ("porthole", "filledInteriorPixels", "lostTranslucentPixels"),
+            ("bubble", "lostTranslucentPixels", "newVisiblePixels"),
+        ):
+            with self.subTest(name):
+                result = json.loads(run_comparison(f"{name}-upload", f"{name}-dm").stdout)
+                self.assertGreater(result[present], 0)
+                self.assertEqual(result[absent], 0)
+
+    def test_script_recognizes_exact_crop_of_transparent_padding(self):
+        result = json.loads(run_comparison("seal-upload", "seal-dm").stdout)
+        self.assertEqual(result["status"], "intact")
+        self.assertTrue(result["transparentPaddingOnly"])
+        self.assertEqual(result["changedPixels"], 0)
 
     def test_script_rejects_different_sizes(self):
         result = run_comparison("planet-upload", "leaf")
