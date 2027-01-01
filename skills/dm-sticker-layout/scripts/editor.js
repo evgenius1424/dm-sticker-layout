@@ -195,6 +195,10 @@ window.dmSticker = (() => {
       let lostArt = 0;
       let lostBorder = 0;
       let added = 0;
+      let left = upload.width;
+      let right = -1;
+      let top = upload.height;
+      let bottom = -1;
       for (let start = 0; start < pixels * 4; start += 4) {
         const before = upload.data.subarray(start, start + 4);
         const after = placed.data.subarray(start, start + 4);
@@ -203,6 +207,13 @@ window.dmSticker = (() => {
           continue;
         }
         visible++;
+        const pixel = start / 4;
+        const x = pixel % upload.width;
+        const y = Math.floor(pixel / upload.width);
+        left = Math.min(left, x);
+        right = Math.max(right, x);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
         if (Math.min(before[0], before[1], before[2]) < WHITE_MIN) {
           art++;
           if ([0, 1, 2].some(channel => Math.abs(onWhite(before, channel) - onWhite(after, channel)) > COLOR_TOLERANCE)) {
@@ -213,9 +224,11 @@ window.dmSticker = (() => {
         }
       }
       const limit = visible * MAX_CHANGED_SHARE;
+      const damaged = lostArt > limit || lostBorder > limit || added > limit;
+      const fills = area => visible > 0 && visible >= area * SOLID_BACKGROUND_SHARE;
       return {
-        solidBackground: visible >= pixels * SOLID_BACKGROUND_SHARE,
-        damaged: lostArt > limit || lostBorder > limit || added > limit,
+        solidBackground: fills(pixels) || (damaged && fills((right - left + 1) * (bottom - top + 1))),
+        damaged,
         lostArtworkPercent: percent(lostArt, art),
         lostBorderPercent: percent(lostBorder, visible - art),
         addedPixels: added,

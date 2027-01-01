@@ -47,6 +47,11 @@ class ArtworkCheckTest(unittest.TestCase):
     def test_solid_background_is_reported(self):
         self.assertTrue(compare(sticker(outside=GREY), sticker())["solidBackground"])
 
+    def test_solid_rectangle_on_a_larger_canvas_is_not_restored(self):
+        blue = framed(sample("badge-blue-export"))
+        self.assertTrue(compare(blue, framed(sample("badge-dm")))["solidBackground"])
+        self.assertFalse(compare(blue, blue)["solidBackground"])
+
     def test_different_sizes_cannot_be_compared(self):
         smaller = {"width": 1, "height": 1, "data": BROWN}
         self.assertIn("different sizes", compare(sticker(), smaller)["error"])
@@ -55,6 +60,7 @@ class ArtworkCheckTest(unittest.TestCase):
         planet = compare(sample("planet-upload"), sample("planet-dm"))
         fern = compare(sample("fern-upload"), sample("fern-dm"))
         for result in (planet, fern):
+            self.assertFalse(result["solidBackground"])
             self.assertTrue(result["damaged"])
             self.assertGreater(result["lostArtworkPercent"], 10)
             self.assertGreater(result["lostBorderPercent"], 90)
@@ -62,7 +68,15 @@ class ArtworkCheckTest(unittest.TestCase):
         self.assertTrue(compare(sample("badge-blue-export"), sample("badge-dm"))["solidBackground"])
 
 
-class HiddenHazeSampleTest(unittest.TestCase):
+class CleanerSampleTest(unittest.TestCase):
+    def test_solid_background_fails_preflight(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = SAMPLES / "badge-blue-export.png"
+            self.assertEqual(clean(source, root, "preflight", "--fail-on-findings"), 2)
+            report = json.loads((root / "badge-blue-export-diagnostics/report.json").read_text())
+            self.assertTrue(report["review_findings"]["solid_background"])
+
     def test_cleaner_fixes_the_hazy_eval_sample(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -83,6 +97,13 @@ def clean(source, output, mode, *options):
 def sample(name):
     with Image.open(SAMPLES / f"{name}.png") as image:
         return {"width": image.width, "height": image.height, "data": list(image.convert("RGBA").tobytes())}
+
+
+def framed(image, margin=40):
+    width, height = image["width"], image["height"]
+    frame = Image.new("RGBA", (width + 2 * margin, height + 2 * margin), tuple(CLEAR))
+    frame.paste(Image.frombytes("RGBA", (width, height), bytes(image["data"])), (margin, margin))
+    return {"width": frame.width, "height": frame.height, "data": list(frame.tobytes())}
 
 
 def sticker(outside=CLEAR, border=WHITE, word=WORD):

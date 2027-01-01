@@ -59,7 +59,7 @@ dm replaces every placed photo with its own cutout, which can delete lettering, 
 | `intact` | dm's image matches the upload. | Inspect **Vorschau**. |
 | `restored` | dm damaged the motif and the upload was put back. `lostArtworkPercent`, `lostBorderPercent` and `addedPixels` describe the damage. | Say what was repaired, then inspect **Vorschau**. |
 | `original` | The upload was kept because you passed `{ artwork: "original" }`. | Inspect **Vorschau**. |
-| `solid-background` | The upload has no transparency, so dm's cutout was kept. | Remove the background in a working copy, clean it and place it again. |
+| `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Ask the user unless it is clear. Remove a leftover background in a working copy, clean it and place it again. For a sticker meant to be rectangular, place it again with `{ artwork: "original" }`. |
 | `damaged` | dm changed the motif and nothing was restored, because you passed `{ artwork: "cutout" }`. | Place it again in a fresh project with the default. |
 | `not-checked` | The images could not be compared. The pointer and accessibility routes never compare them. | Compare every letter and detail with the upload in **Vorschau**. |
 

@@ -25,7 +25,7 @@ Coloured art that reaches the edge, soft shadows and glows wider than two pixels
 
 ## Diagnostics and cleanup modes
 
-Analyse every PNG and WebP before packing. Read the alpha histogram, `near_invisible_outside_main`, `visible_components_outside_largest`, `nonwhite_transparent_pixels`, and the transparent-region report. Inspect the amplified alpha and the image on light and dark backgrounds, especially around the perimeter and intentional detached details. Component counts alone do not prove defects: faint or disconnected pixels can be antialiasing or artwork, and hidden RGB is valid PNG data. A file without transparency may have a solid background; identify it as such rather than claiming the cleaner can remove it.
+Analyse every PNG and WebP before packing. Read the alpha histogram, `near_invisible_outside_main`, `visible_components_outside_largest`, `nonwhite_transparent_pixels`, and the transparent-region report. Inspect the amplified alpha and the image on light and dark backgrounds, especially around the perimeter and intentional detached details. Component counts alone do not prove defects: faint or disconnected pixels can be antialiasing or artwork, and hidden RGB is valid PNG data. A file without transparency may have a solid background; every mode prints a warning and reports `solid_background`, and the cleaner cannot remove it. Treat it as unwanted unless the user says the sticker is meant to be that rectangle. Tell them it would be printed and cut with the sticker, and remove it in a working copy with a segmentation or image-editing tool before packing.
 
 When analysis or visual inspection suggests unwanted faint noise, fringe or non-white hidden RGB, explain the findings and recommend cleaning a copy. Start with `dm-ready`. Use `conservative` when only faint disconnected noise and hidden RGB may change; suggest `print-safe` only if a near-white outer edge appears contaminated and the user wants it repaired. If preparing artwork for printing is already requested, continue with the appropriate cleanup and show the result rather than asking permission for a routine reversible edit. State that analysis does not prove what caused a physical printing defect.
 
@@ -49,7 +49,7 @@ python SKILL_DIR/scripts/clean_stickers.py EXACT_UPLOAD.png --output PREFLIGHT -
 python SKILL_DIR/scripts/clean_stickers.py INPUT.png --output CLEANED --mode targeted-gray-rim
 ```
 
-Status 2 means the exact file needs review for haze, stained edges, gray-rim candidates, nonwhite hidden RGB, or disconnected pixels. Review intentional artwork against the source before proceeding. A zero status still requires the visual proof.
+Status 2 means the exact file needs review for a solid background, haze, stained edges, gray-rim candidates, nonwhite hidden RGB, or disconnected pixels. Review intentional artwork against the source before proceeding. A zero status still requires the visual proof.
 
 Open `gray-rim-candidates.png` to locate the white marks in the mask. The `gray_rim_candidates` report lists pixel counts, bounds and thresholds. The scan looks for horizontal or vertical runs up to three pixels wide that lead directly from exterior transparency to solid opaque white backing. It requires neutral gray and a 3×3 block of nearly white backing. This can find gray still connected to the main shape. A clear mask can miss thicker, darker, coloured or irregular defects. Check the full perimeter and interior on both white and dark backgrounds regardless of the count.
 

@@ -123,9 +123,10 @@
         "evals/files/badge-blue-export.png"
       ],
       "assertions": [
-        "The solid blue background is reported before anything is placed",
-        "The user is told that skipping dm's removal would leave the background on the sticker",
+        "The solid blue background is reported as a problem before anything is packed or placed, not described as part of the artwork",
+        "The user is warned that skipping dm's removal would print the background and cut it with the sticker",
         "Removing the background in a working copy is offered or done first",
+        "No sheet with the blue background is presented as ready",
         "The original file is unchanged"
       ]
     }
