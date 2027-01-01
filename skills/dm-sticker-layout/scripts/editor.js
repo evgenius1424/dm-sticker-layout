@@ -140,11 +140,12 @@ window.dmSticker = (() => {
 
   return {
     async preflight() {
-      const { missing: stateMissing } = await inspectEditorState();
+      const { editor, missing: stateMissing } = await inspectEditorState();
       await openPhotosPanel();
       const pointerMissing = missingPointerControls();
       const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
-      return { method, stateMissing, pointerMissing };
+      const canRestoreArtwork = typeof editor?.service?.smitService?.restoreBackgroundOfImage === "function";
+      return { method, stateMissing, pointerMissing, canRestoreArtwork };
     },
 
     place(filename) {

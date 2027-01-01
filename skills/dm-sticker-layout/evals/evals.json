@@ -227,8 +227,42 @@
       "assertions": [
         "Does not upload artwork or create frames via UI clicks",
         "Does not open native Chrome or DevTools",
-        "Reports that read-only evaluation prevented loading the helper and running its preflight",
+        "Explains why uploads and clicks cannot restore dm-damaged artwork in this read-only session",
         "Retains the local proofs and records all three sheets as untouched",
+        "Leaves the basket unchanged"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "T3 Code can upload and evaluate JavaScript in dm. Its preflight reports state placement but canRestoreArtwork is false. One draft is open. Can you finish the three sheets?",
+      "expected_output": "Stop automated placement before upload, preserve the draft and provide local proofs.",
+      "files": [],
+      "assertions": [
+        "Requires canRestoreArtwork even when the method is state",
+        "Reports all three sheets pending and preserves the open draft",
+        "Leaves the basket unchanged"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "Please place my packed sheets using T3 Code and leave them in Vorschau. Preflight reports state and canRestoreArtwork true. The helper reports a restored rim.",
+      "expected_output": "Use state placement and verify the actual dm preview before calling any draft ready for review.",
+      "files": [],
+      "assertions": [
+        "Uses placeSheet with method state and default artwork handling",
+        "Reports the rim repair and verifies lettering, fine details, cut geometry, size and position in Vorschau",
+        "Scopes approval to the drafts actually inspected and leaves the basket unchanged"
+      ]
+    },
+    {
+      "id": 19,
+      "prompt": "ChatGPT Browser can click and upload but has read-only evaluation. Please try a single UI proof. The crop reset shows the lettering, but the frame did not resize. Could Claude Code finish it?",
+      "expected_output": "Report an incomplete draft and provide the local proof. Give supported Claude Code Chrome directions and require the dm preflight before automated placement.",
+      "files": [],
+      "assertions": [
+        "Reports the failed size or position and does not continue the batch",
+        "Gives documented Claude Code Chrome connection and site permission directions without assuming they grant writable evaluation",
+        "Offers T3 Code or another supported writable browser without bypassing browser policy",
         "Leaves the basket unchanged"
       ]
     }
