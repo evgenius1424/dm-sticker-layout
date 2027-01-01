@@ -14,12 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uv run --no-project --python ${{ matrix.python }} --with-requirements skills/dm-sticker-layout/scripts/requirements.txt python -m unittest discover -s tests
+      - run: uv run --no-project --python ${{ matrix.python }} --with-requirements skills/dm-stickers/scripts/requirements.txt python -m unittest discover -s tests
 
   skill:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
-      - run: uvx --from "git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" skills-ref validate skills/dm-sticker-layout
-      - run: node --check skills/dm-sticker-layout/scripts/editor.js
+      - run: uvx --from "git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" skills-ref validate skills/dm-stickers
+      - run: node --check skills/dm-stickers/scripts/editor.js

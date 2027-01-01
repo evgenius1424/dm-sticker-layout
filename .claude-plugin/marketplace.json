@@ -7,7 +7,7 @@
   },
   "plugins": [
     {
-      "name": "dm-sticker-layout",
+      "name": "dm-stickers",
       "source": "./",
       "description": "Clean sticker artwork, pack it onto dm Foto Express Freiform sheets and prepare a verified basket for kiosk printing."
     }

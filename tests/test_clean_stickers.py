@@ -9,7 +9,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'skills/dm-sticker-layout/scripts/clean_stickers.py'
+SCRIPT = Path(__file__).resolve().parents[1] / 'skills/dm-stickers/scripts/clean_stickers.py'
 
 
 class CleanerTest(unittest.TestCase):

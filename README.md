@@ -1,4 +1,4 @@
-# dm Sticker Layout — AI-powered sticker printing at dm Foto
+# dm Stickers — AI-powered sticker printing at dm Foto
 
 **From a folder of PNGs to real, die-cut stickers at your local dm — just by asking your AI assistant.**
 
@@ -8,7 +8,7 @@ Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](#requirements)
-[![Agent skill](https://img.shields.io/badge/Agent_Skill-dm--sticker--layout-6E56CF.svg)](skills/dm-sticker-layout/SKILL.md)
+[![Agent skill](https://img.shields.io/badge/Agent_Skill-dm--stickers-6E56CF.svg)](skills/dm-stickers/SKILL.md)
 
 [**Get started**](#get-started) · [See how it works](#how-it-works) · [Clean artwork](#standalone-sticker-cleaner)
 
@@ -44,13 +44,13 @@ Your assistant can take care of the repetitive work. Review the basket and compl
 In **Claude Code**, install it as a plugin:
 
 ```text
-/plugin install dm-sticker-layout --marketplace evgenius1424/dm-sticker-layout
+/plugin install dm-stickers --marketplace evgenius1424/dm-stickers
 ```
 
 For other assistants that support [Agent Skills](https://agentskills.io), use the skills installer:
 
 ```sh
-npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit
+npx skills add https://github.com/evgenius1424/dm-stickers --skill dm-stickers -g --audit
 ```
 
 Select your AI assistant when prompted. If the installer offers `find-skills`, select **No** unless you also want that optional add-on.
@@ -104,9 +104,9 @@ The goal is to preserve the artwork, fine lettering and intentional white die-cu
 You don't need to install an agent skill to use the image-cleaning utility.
 
 ```sh
-git clone https://github.com/evgenius1424/dm-sticker-layout.git
-cd dm-sticker-layout
-python -m pip install -r skills/dm-sticker-layout/scripts/requirements.txt
+git clone https://github.com/evgenius1424/dm-stickers.git
+cd dm-stickers
+python -m pip install -r skills/dm-stickers/scripts/requirements.txt
 python clean_stickers.py ./originals --output ./print-ready --mode dm-ready
 ```
 
@@ -134,22 +134,22 @@ Use `python clean_stickers.py --help` for adjustable thresholds. Always inspect 
 
 ## Documentation
 
-- [Agent skill instructions](skills/dm-sticker-layout/SKILL.md)
-- [Image cleanup and alpha diagnostics](skills/dm-sticker-layout/references/artwork.md)
-- [Sheet packing, rendering and command-line setup](skills/dm-sticker-layout/references/setup.md)
-- [dm Foto editor automation and recovery](skills/dm-sticker-layout/references/editor.md)
-- [Express checkout and pickup](skills/dm-sticker-layout/references/ordering.md)
+- [Agent skill instructions](skills/dm-stickers/SKILL.md)
+- [Image cleanup and alpha diagnostics](skills/dm-stickers/references/artwork.md)
+- [Sheet packing, rendering and command-line setup](skills/dm-stickers/references/setup.md)
+- [dm Foto editor automation and recovery](skills/dm-stickers/references/editor.md)
+- [Express checkout and pickup](skills/dm-stickers/references/ordering.md)
 
 ## Development
 
 Run the tests and the skill format check from the repository root:
 
 ```sh
-uv run --no-project --with-requirements skills/dm-sticker-layout/scripts/requirements.txt python -m unittest discover -s tests
-uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/dm-sticker-layout
+uv run --no-project --with-requirements skills/dm-stickers/scripts/requirements.txt python -m unittest discover -s tests
+uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/dm-stickers
 ```
 
-[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
+[evals.json](skills/dm-stickers/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-stickers/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
 
 ## License & affiliation
 
@@ -157,4 +157,4 @@ Released under the [MIT License](LICENSE).
 
 An independent, open-source project for makers, sticker collectors, artists and anyone who wants to **print custom stickers at dm** without manually assembling sticker sheets. It is not affiliated with or endorsed by dm or CEWE.
 
-If this saves you an evening of arranging stickers, consider giving the repository a **star** — or [share feedback](https://github.com/evgenius1424/dm-sticker-layout/issues) about your print results.
+If this saves you an evening of arranging stickers, consider giving the repository a **star** — or [share feedback](https://github.com/evgenius1424/dm-stickers/issues) about your print results.

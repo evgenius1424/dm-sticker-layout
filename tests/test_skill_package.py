@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills" / "dm-sticker-layout"
+SKILL = ROOT / "skills" / "dm-stickers"
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
