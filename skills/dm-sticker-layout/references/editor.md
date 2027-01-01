@@ -10,6 +10,7 @@
 4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"])` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, restores the crop after dm's background removal, and waits for the cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
    - Check `method` in the result. `state` is the direct route. `pointer` means dm's internals were not recognized and the helper dragged the frames instead, with the cause in `fallbackReason`. Report that to the user because the direct route then needs an update.
    - If placement throws after frames appear, inspect the draft and retry in a fresh project with `dmSticker.placeSheet(filenames, { method: "pointer" })`. Add `fast: false` for fixed waits. If tabs interfere, finish one project at a time.
+   - Add `{ artwork: "original" }` as the second argument when dm's cutout drops lettering or details or adds marks. See [keep the original artwork](#keep-the-original-artwork).
 5. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. Compare the print preview directly with the source and verify interior scenery, lettering, fine details, and the white rim. Follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Continue to the [basket flow](ordering.md) after preview verification.
 
 ## Run and measure a batch
@@ -48,6 +49,15 @@ If dm drops motifs from a multi-motif PNG, split the rendered sheet into per-mot
 Paste [editor.js](../scripts/editor.js) into the editor page with the active browser’s JavaScript evaluation tool after upload, then call `dmSticker.place("sheet-01.png")` and `await dmSticker.fitBleed()`. The helper uses current SVG geometry and pointer events on the editor’s handles. Generic element drags can miss these handles. After a reload, paste the helper again. If it reports a missing element or the frame misses the bleed, follow the visible controls in steps 3–4. Keep the panel and viewport stable during the resize.
 
 After resetting the crop in step 5, `dmSticker.inspect()` reports the bleed, selected frame, visible photo geometry and number of magenta SVG subpaths. Complete the visual check in step 6 as well. Uploads can persist within the same browser session, so use unique filenames and a fresh project for each design. Use **Fotos → Entfernen** only if asked to remove an upload.
+
+## Keep the original artwork
+
+dm replaces every placed photo with its own cutout. In a fresh project, `dmSticker.placeSheet(filenames, { artwork: "original" })` puts the uploaded photos back before the cut contours are made. It works only on the direct route and throws before placing anything if dm no longer supports it.
+
+- Use it only with layers that passed the artwork check. The contour then follows the upload's own transparency, and every leftover pixel stays on the sheet.
+- Keep the default when the source still has a background, because nothing else removes it.
+- Check **Vorschau** as usual. Each motif still needs one separate contour inside trim. Detached lettering far from its motif can get its own.
+- Try this before the rotation and rim proofs below.
 
 ## Recover artwork changed by dm
 
