@@ -139,6 +139,55 @@ class CleanerTest(unittest.TestCase):
         report = json.loads((check / 'sticker-diagnostics/report.json').read_text())
         self.assertEqual(report['gray_rim_candidates']['pixels'], 0)
 
+    def dm_ready(self, artwork):
+        Image.fromarray(artwork).save(self.path)
+        self.run_cli(self.path, '--output', self.output, '--mode', 'dm-ready')
+        with Image.open(self.output / 'sticker.png') as image:
+            return np.array(image)
+
+    def white_sticker(self):
+        artwork = np.full((60, 60, 4), [137, 138, 133, 0], dtype=np.uint8)
+        artwork[15:45, 15:45] = [255, 255, 255, 255]
+        artwork[22:38, 22:38] = [180, 60, 20, 255]
+        return artwork
+
+    def test_dm_ready_removes_connected_haze_and_background_stain(self):
+        artwork = self.white_sticker()
+        artwork[14, 15:45] = [140, 141, 138, 120]
+        artwork[9:14, 20:30] = [137, 138, 133, 6]
+        artwork[2:8, 50:58] = [137, 138, 133, 26]
+        cleaned = self.dm_ready(artwork)
+        expected = artwork.copy()
+        expected[expected[:, :, 3] < 32] = [255, 255, 255, 0]
+        expected[13, 20:30] = [255, 255, 255, 6]
+        expected[14, 15:45] = [255, 255, 255, 120]
+        np.testing.assert_array_equal(cleaned, expected)
+
+        before, after = self.root / 'before', self.root / 'after'
+        result = self.run_cli(self.path, '--output', before, '--mode', 'preflight',
+                              '--fail-on-findings', success=False)
+        self.assertEqual(result.returncode, 2)
+        findings = json.loads((before / 'sticker-diagnostics/report.json').read_text())['review_findings']
+        self.assertEqual(findings['haze_pixels'], 88)
+        self.assertEqual(findings['stained_edge_pixels'], 40)
+        self.run_cli(self.output / 'sticker.png', '--output', after, '--mode', 'preflight', '--fail-on-findings')
+
+    def test_preflight_skips_cleaner_diagnostics(self):
+        self.dm_ready(self.white_sticker())
+        check = self.root / 'check'
+        self.run_cli(self.output, '--output', check, '--mode', 'preflight')
+        self.assertEqual([p.name for p in check.iterdir()], ['sticker-diagnostics'])
+
+    def test_dm_ready_preserves_soft_shadow_coloured_edges_and_detached_art(self):
+        artwork = self.white_sticker()
+        artwork[:, :, :3][artwork[:, :, 3] == 0] = 255
+        for step, alpha in enumerate((120, 100, 80, 60, 40, 24, 12, 4)):
+            artwork[45 + step, 15:45] = [90, 90, 90, alpha]
+        artwork[22:38, 15:22] = [180, 60, 20, 255]
+        artwork[22:38, 14] = [180, 60, 20, 90]
+        artwork[3:6, 3:6] = [20, 80, 200, 255]
+        np.testing.assert_array_equal(self.dm_ready(artwork), artwork)
+
     def test_default_and_conservative_are_equivalent_with_connected_gray(self):
         artwork = self.gray_rim_fixture()
         explicit = self.root / 'explicit'

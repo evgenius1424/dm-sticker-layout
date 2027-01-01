@@ -36,6 +36,44 @@ RIM_GRAY_MIN = 150
 RIM_GRAY_MAX = 234
 RIM_MAX_SPREAD = 8
 RIM_WHITE_MIN = 250
+HAZE_MAX_ALPHA = 32
+SOLID_ALPHA = 128
+EDGE_WIDTH = 2
+EDGE_WHITE_MIN = 235
+
+
+def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
+    visible = alpha > max_alpha
+    if not visible.any():
+        return np.zeros(alpha.shape, dtype=bool)
+    faint = (alpha > 0) & ~visible
+    haze = faint & ~ndi.binary_dilation(visible, structure=STRUCTURE)
+    return haze & ~soft_artwork(alpha, alpha >= SOLID_ALPHA, faint)
+
+
+def stained_edge_mask(arr):
+    alpha = arr[:, :, 3]
+    opaque = alpha == 255
+    partial = (alpha > 0) & ~opaque
+    if not opaque.any() or not partial.any():
+        return np.zeros(alpha.shape, dtype=bool)
+    darkest = arr[:, :, :3].min(axis=2)
+    distance, nearest = ndi.distance_transform_edt(~opaque, return_indices=True)
+    beside_white = darkest[tuple(nearest)] >= EDGE_WHITE_MIN
+    outside = np.pad(alpha <= HAZE_MAX_ALPHA, 1, constant_values=True)
+    labels, _ = ndi.label(outside)
+    exterior = (labels == labels[0, 0])[1:-1, 1:-1]
+    at_edge = ndi.binary_dilation(exterior, structure=STRUCTURE, iterations=EDGE_WIDTH)
+    edge = partial & at_edge & beside_white & (distance < EDGE_WIDTH + 1)
+    return edge & (darkest < EDGE_WHITE_MIN) & ~soft_artwork(alpha, opaque, partial)
+
+
+def soft_artwork(alpha, solid, mask):
+    if not solid.any():
+        return mask
+    translucent = (alpha > HAZE_MAX_ALPHA) & ~solid
+    seed = translucent & (ndi.distance_transform_edt(~solid) >= EDGE_WIDTH + 1)
+    return ndi.binary_propagation(seed, structure=STRUCTURE, mask=mask | seed)
 
 
 def gray_rim_candidates(arr):
@@ -83,6 +121,10 @@ def gray_rim_candidates(arr):
     return candidates
 
 
+def is_diagnostic(path):
+    return path.parent.name.endswith('-diagnostics') and (path.parent / 'report.json').is_file()
+
+
 def analyse(image, near_alpha):
     arr = np.asarray(image.convert('RGBA'))
     alpha = arr[:, :, 3]
@@ -126,6 +168,8 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
         near_labels = np.unique(labels[candidate_pixels & (distance < min_distance)])
         candidates[near_labels] = False
     removed = candidates[labels]
+    if mode == 'dm-ready':
+        removed |= haze_mask(alpha)
     result[removed, 3] = 0
     repaired = np.zeros(alpha.shape, dtype=bool)
     trimmed = np.zeros(alpha.shape, dtype=bool)
@@ -157,8 +201,11 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
                 coverage = np.clip((brightness[trimmed] - 150) / (white_min - 150), 0, 1)
                 result[trimmed, :3] = 255
                 result[trimmed, 3] = np.rint(alpha[trimmed] * coverage).astype(np.uint8)
-    if mode == 'targeted-gray-rim':
-        trimmed = gray_rim_candidates(before) & ~removed
+    if mode == 'dm-ready':
+        repaired = stained_edge_mask(result)
+        result[repaired, :3] = 255
+    if mode in ('dm-ready', 'targeted-gray-rim'):
+        trimmed = gray_rim_candidates(result) & ~removed
         brightness = before[trimmed, :3].min(axis=1).astype(float)
         coverage = (brightness - RIM_GRAY_MIN) / (RIM_GRAY_MAX + 1 - RIM_GRAY_MIN)
         result[trimmed, :3] = 255
@@ -192,7 +239,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('input', type=Path, help='PNG/WebP file or directory (recursive)')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--mode', choices=['conservative', 'print-safe', 'white-rim', 'targeted-gray-rim', 'analyse-only', 'preflight'], default='conservative')
+    parser.add_argument('--mode', choices=['conservative', 'print-safe', 'white-rim', 'dm-ready', 'targeted-gray-rim', 'analyse-only', 'preflight'], default='conservative')
     parser.add_argument('--fail-on-findings', action='store_true',
                         help='with preflight, return status 2 when pixel findings need review')
     parser.add_argument('--near-alpha', type=int, default=3, help='maximum alpha for noise components, 0–254 (default: 3)')
@@ -210,7 +257,8 @@ def main():
     if source.is_dir():
         if output == source or source in output.parents:
             parser.error('output directory must be outside the input directory')
-        files = sorted(p for p in source.rglob('*') if p.is_file() and p.suffix.lower() in ('.png', '.webp'))
+        files = sorted(p for p in source.rglob('*') if p.is_file() and p.suffix.lower() in ('.png', '.webp')
+                       and not is_diagnostic(p))
         root = source
     elif source.is_file() and source.suffix.lower() in ('.png', '.webp'):
         files, root = [source], source.parent
@@ -279,6 +327,8 @@ def main():
                 Image.fromarray(candidates.astype(np.uint8) * 255).save(report_dir / 'gray-rim-candidates.png')
                 if args.mode == 'preflight':
                     findings = {
+                        'haze_pixels': int(haze_mask(np.asarray(before)[:, :, 3]).sum()),
+                        'stained_edge_pixels': int(stained_edge_mask(np.asarray(before)).sum()),
                         'gray_rim_candidate_pixels': report['gray_rim_candidates']['pixels'],
                         'hidden_nonwhite_pixels': initial['nonwhite_transparent_pixels'],
                         'faint_disconnected_pixels': initial['near_invisible_outside_main'],

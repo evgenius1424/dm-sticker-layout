@@ -107,13 +107,14 @@ You don't need to install an agent skill to use the image-cleaning utility.
 git clone https://github.com/evgenius1424/dm-sticker-layout.git
 cd dm-sticker-layout
 python -m pip install -r skills/dm-sticker-layout/scripts/requirements.txt
-python clean_stickers.py ./originals --output ./print-ready --mode print-safe
+python clean_stickers.py ./originals --output ./print-ready --mode dm-ready
 ```
 
 Choose the cleanup mode that matches the artwork:
 
 | Mode | Purpose |
 | --- | --- |
+| `dm-ready` | Recommended for dm. Remove background-removal haze, whiten stained edges of a white rim and repair its gray fringe. |
 | `analyse-only` | Generate diagnostics without modifying the artwork or writing a print PNG. |
 | `conservative` | Remove qualifying small, faint detached components and normalize hidden RGB while retaining visible edge colors. |
 | `print-safe` | Also repair qualifying near-white, translucent exterior edge colors. |

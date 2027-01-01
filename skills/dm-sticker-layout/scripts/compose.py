@@ -10,6 +10,11 @@ import numpy as np
 from PIL import Image, ImageCms
 from scipy import ndimage as ndi
 
+from clean_stickers import HAZE_MAX_ALPHA, haze_mask, stained_edge_mask
+
+MAX_FAINT_ALPHA = 8
+RESAMPLE_RING = 4
+
 
 def nonnegative(value):
     value = float(value)
@@ -48,9 +53,10 @@ def scale_artwork(image, short, angle, pixels_per_mm):
 def express_artwork(image):
     pixels = np.array(image)
     alpha = pixels[:, :, 3]
-    labels, _ = ndi.label(alpha > 0, structure=np.ones((3, 3)))
-    faint = (alpha > 0) & ~np.isin(labels, np.unique(labels[alpha > 8]))
-    alpha[faint] = 0
+    near_artwork = ndi.binary_dilation(alpha > HAZE_MAX_ALPHA, structure=np.ones((3, 3)), iterations=RESAMPLE_RING)
+    alpha[haze_mask(alpha) & near_artwork] = 0
+    alpha[haze_mask(alpha, MAX_FAINT_ALPHA)] = 0
+    pixels[stained_edge_mask(pixels), :3] = 255
     return Image.fromarray(pixels)
 
 
