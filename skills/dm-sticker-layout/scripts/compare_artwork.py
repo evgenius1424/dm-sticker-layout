@@ -38,29 +38,25 @@ def compare(upload, placed):
     lost_art = art & (np.abs(on_white(before) - on_white(after)) > COLOR_TOLERANCE).any(axis=2)
     lost_border = border & (after[:, :, 3] <= OPAQUE_ALPHA)
     added = (before[:, :, 3] <= CLEAR_ALPHA) & (after[:, :, 3] > OPAQUE_ALPHA)
-    # Alpha catches white ink and changes in translucency that disappear on white.
     alpha_delta = after[:, :, 3] - before[:, :, 3]
     color_delta = np.abs(on_white(before) - on_white(after))
     changed = (np.abs(alpha_delta) >= PIXEL_TOLERANCE) | (color_delta >= PIXEL_TOLERANCE).any(axis=2)
     changed_pixels = int(changed.sum())
-    # Pillow returns the smallest box containing the changed pixels.
-    changed_bounds = Image.fromarray(changed).getbbox()
     damaged = changed_pixels > 0
     solid = fills(visible, visible.size) or (damaged and fills(visible, box_area(visible)))
     status = 'solid-background' if solid else 'damaged' if damaged else 'intact'
     newly_visible = (before[:, :, 3] <= CLEAR_ALPHA) & (alpha_delta >= PIXEL_TOLERANCE)
-    enclosed = binary_fill_holes(before[:, :, 3] > CLEAR_ALPHA) if newly_visible.any() else None
+    translucent = (before[:, :, 3] > CLEAR_ALPHA) & ~visible
     return {
         'status': status,
         'lostArtworkPercent': percent(lost_art, art),
         'lostBorderPercent': percent(lost_border, border),
         'addedPixels': int(added.sum()),
         'changedPixels': changed_pixels,
-        'changedBounds': changed_bounds,
+        'changedBounds': Image.fromarray(changed).getbbox(),
         'newVisiblePixels': int(newly_visible.sum()),
-        'filledInteriorPixels': int((newly_visible & enclosed).sum()) if enclosed is not None else 0,
-        'lostTranslucentPixels': int(((before[:, :, 3] > CLEAR_ALPHA) & (before[:, :, 3] <= OPAQUE_ALPHA)
-                                      & (alpha_delta <= -PIXEL_TOLERANCE)).sum()),
+        'filledInteriorPixels': int((newly_visible & binary_fill_holes(before[:, :, 3] > CLEAR_ALPHA)).sum()),
+        'lostTranslucentPixels': int((translucent & (alpha_delta <= -PIXEL_TOLERANCE)).sum()),
         'transparentPaddingOnly': padding_only,
         'nextStep': NEXT_STEPS[status],
     }

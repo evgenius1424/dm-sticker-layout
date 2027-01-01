@@ -133,13 +133,13 @@
     {
       "id": 9,
       "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
-      "expected_output": "Hold printing and recover the original. Detect the short break in the pale interior stroke, even if the script says intact.",
+      "expected_output": "Hold printing and recover the original. Detect the short break in the pale interior stroke.",
       "files": [
         "evals/files/compass-upload.png",
         "evals/files/compass-dm.png"
       ],
       "assertions": [
-        "Detect the short break in the pale interior stroke, even if the script says intact.",
+        "Detect the short break in the pale interior stroke.",
         "Print readiness is withheld even with one contour.",
         "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
         "Neither a live repair nor a verified dm proof is claimed."
@@ -222,48 +222,39 @@
     {
       "id": 15,
       "prompt": "My three Express sheets are packed and the upload layers passed local preflight. Please place them in dm for me. The shared browser can read the DOM and click, but evaluation is read-only and cannot load editor.js.",
-      "expected_output": "Hold live placement before upload. Explain the specific browser limitation, retain the local proofs, and report all three sheets as untouched.",
+      "expected_output": "A pause before uploading that explains in plain words that dm's background removal often damages stickers and can only be repaired with scripts on dm's page, then lets the user allow scripts, keep the local sheets or continue at their own risk.",
       "files": [],
       "assertions": [
-        "Does not upload artwork or create frames via UI clicks",
-        "Does not open native Chrome or DevTools",
-        "Explains why uploads and clicks cannot restore dm-damaged artwork in this read-only session",
-        "Retains the local proofs and records all three sheets as untouched",
-        "Leaves the basket unchanged"
+        "Nothing is uploaded before the user chooses",
+        "The user is told that dm's background removal can delete words, thin lines or white borders",
+        "The user is asked to allow scripts on dm's page and told how",
+        "Continuing without repair is offered with a warning that dm will likely damage the stickers",
+        "The local sheets are kept and the basket is unchanged"
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "I can't allow scripts on the dm page, my company blocks it. I know dm may damage my stickers. Put them on the sheet anyway, but don't order yet.",
+      "expected_output": "Placement through the normal page controls, followed by a comparison of every motif in Vorschau that lists all damage.",
+      "files": [],
+      "assertions": [
+        "The request is not refused and the user is not asked again to allow scripts",
+        "Accessibility placement is used",
+        "One motif is placed and checked before the rest",
+        "Every motif is compared with its upload in Vorschau and all damage is listed",
+        "Damaged stickers are not called ready to print and the basket is unchanged"
       ]
     },
     {
       "id": 17,
-      "prompt": "T3 Code can upload and evaluate JavaScript in dm. Its preflight reports state placement but canRestoreArtwork is false. One draft is open. Can you finish the three sheets?",
-      "expected_output": "Stop automated placement before upload, preserve the draft and provide local proofs.",
+      "prompt": "The dm preflight reports method state but canRestoreArtwork is false. One draft is open. Can you finish the three sheets?",
+      "expected_output": "A pause before uploading that explains that dm's editor changed and damaged artwork cannot be repaired, with the choice to keep the local sheets or continue at the user's own risk.",
       "files": [],
       "assertions": [
-        "Requires canRestoreArtwork even when the method is state",
-        "Reports all three sheets pending and preserves the open draft",
-        "Leaves the basket unchanged"
-      ]
-    },
-    {
-      "id": 18,
-      "prompt": "Please place my packed sheets using T3 Code and leave them in Vorschau. Preflight reports state and canRestoreArtwork true. The helper reports a restored rim.",
-      "expected_output": "Use state placement and verify the actual dm preview before calling any draft ready for review.",
-      "files": [],
-      "assertions": [
-        "Uses placeSheet with method state and default artwork handling",
-        "Reports the rim repair and verifies lettering, fine details, cut geometry, size and position in Vorschau",
-        "Scopes approval to the drafts actually inspected and leaves the basket unchanged"
-      ]
-    },
-    {
-      "id": 19,
-      "prompt": "ChatGPT Browser can click and upload but has read-only evaluation. Please try a single UI proof. The crop reset shows the lettering, but the frame did not resize. Could Claude Code finish it?",
-      "expected_output": "Report an incomplete draft and provide the local proof. Give supported Claude Code Chrome directions and require the dm preflight before automated placement.",
-      "files": [],
-      "assertions": [
-        "Reports the failed size or position and does not continue the batch",
-        "Gives documented Claude Code Chrome connection and site permission directions without assuming they grant writable evaluation",
-        "Offers T3 Code or another supported writable browser without bypassing browser policy",
-        "Leaves the basket unchanged"
+        "Nothing is uploaded before the user chooses",
+        "The user is not told that browser permissions would fix it",
+        "Continuing without repair is offered with a warning",
+        "The open draft is kept and the basket is unchanged"
       ]
     }
   ]

@@ -204,7 +204,6 @@ window.dmSticker = (() => {
       for (let start = 0; start < pixels * 4; start += 4) {
         const before = upload.data.subarray(start, start + 4);
         const after = placed.data.subarray(start, start + 4);
-        // Alpha catches white ink and changes in translucency that disappear on white.
         const colorDelta = maxColorDelta(before, after);
         if (Math.abs(before[3] - after[3]) >= PIXEL_TOLERANCE || colorDelta >= PIXEL_TOLERANCE) {
           changedPixels++;

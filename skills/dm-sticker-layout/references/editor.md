@@ -3,26 +3,37 @@
 ## Batch placement
 
 1. Open a fresh Express project per distinct sheet from the [Express configurator](https://foto.dm.de/onsite/freiform-sticker-konfigurator.html) → **Weiter**. Use a desktop-width viewport. Verify any store prompt against the requested branch. For multiple sheets, keep one tab per project and overlap uploads and placement when the tabs show distinct project IDs. Verify previews individually and add to the shared basket serially.
-2. Pass the [browser execution gate](#browser-execution-gate) in that project before uploading.
+2. Pass the [browser access check](#browser-access) in that project before uploading.
 3. Open **Fotos**, then upload the sheet’s entire `*-layers` folder in one file-input action. Pass the individual PNG paths to `.panel-toolbar-button.ed-cw-file-select input[type=file]` when several inputs are present. Dismiss an upload tip if it blocks the editor.
 4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"], { method: "state" })` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, restores the crop after dm's background removal, and waits for the cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
-   - If placement times out or throws, inspect the existing thumbnails and frames before retrying. Reuse an empty draft when safe. If a partial placement needs a fresh draft, run the gate again.
+   - If placement times out or throws, inspect the existing thumbnails and frames before retrying. Reuse an empty draft when safe. If a partial placement needs a fresh draft, run the preflight again.
    - Check `artworkVerified` and `artworkChecks`. The helper compares dm's image of every motif with its upload and puts the original back when dm changed it. See [check the artwork dm shows](#check-the-artwork-dm-shows).
-5. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. Compare the print preview directly with the source and verify interior scenery, lettering, fine details, and the white rim. Follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. [Compare the restored artwork with the exact uploaded layout at the same scale](#compare-vorschau-at-the-same-scale). Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Report verification for the exact layers and draft inspected. Continue to the [basket flow](ordering.md) only within the requested scope.
+5. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. [Compare it with the uploaded layers at the same scale](#compare-vorschau-at-the-same-scale) and follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Continue to the [basket flow](ordering.md) only if the user asked for an order.
 
-## Browser execution gate
+## Browser access
 
-dm changed the synthetic rim in both writable benchmark runs. The helper restored all three cleaned uploads in each run and dm regenerated their contours. In the UI proof, default crop hid the lettering. Resetting crop made it visible, but the available drag control failed to fit the frame and the proof missed the planned size and position.
+dm removes the background of every placed photo and often deletes words, thin lines or white borders. Only a script that can change dm's page puts the original back, so check this before uploading.
 
-1. Before opening drafts, confirm the session can upload local files, inspect **Vorschau**, and execute writable JavaScript in the dm page context. Use the shared browser or an explicitly selected, supported browser. A read-only DOM session can inspect results, but cannot run artwork restoration.
-2. In each active dm project, evaluate [editor.js](../scripts/editor.js) and await `dmSticker.preflight()`. Opening panels during preflight is expected. Require `method === "state"` and `canRestoreArtwork === true` before uploading. Record the draft URL, result and any missing capabilities. The check confirms the restoration method is present. Use actual placement and **Vorschau** to confirm restoration and regenerated cuts.
-3. If any capability is missing, stop automated placement before uploading. Preserve open drafts, provide any local composite and upload layers, and report each sheet's status and blocker. For an explicitly requested UI trial, follow [accessibility placement](#accessibility-placement). Keep an incomplete draft out of the basket.
+1. In each dm project, evaluate [editor.js](../scripts/editor.js) in the page's own JavaScript context and await `dmSticker.preflight()`. It may open panels but adds nothing to the draft. Continue with the upload when `method` is `state` and `canRestoreArtwork` is `true`.
+2. Otherwise stop before uploading and tell the user in plain words: "dm removes the background of every sticker by itself, and it often deletes words, thin lines or white borders. I can only put your original back if I'm allowed to run scripts on the dm page."
+3. Let the user choose:
+   - **Allow scripts**, then run the preflight again. Offer this only when the script could not run or could not change the page. If it ran and reported missing pieces, dm changed its editor and the helper needs an update.
+   - **Keep the local sheets** and finish later.
+   - **Continue anyway**, accepting that dm will likely damage the stickers. Follow [continue without repair](#continue-without-repair).
 
-### Choose a browser
+### Allow scripts on dm's page
 
-- **T3 Code** is the preferred route when available. Its shared preview exposes writable page evaluation. Run the same preflight on dm before uploading.
-- **ChatGPT or Codex**. Check the current browser tool and any workspace policy for `foto.dm.de`. In a managed desktop workspace, ask the administrator about the documented developer access, allowed origins and upload controls if those controls are the blocker. Verify that the session actually exposes writable page execution before retrying. With read-only access, return local proofs or move the job to T3 Code or another explicitly supported writable browser. [Browser documentation](https://developers.openai.com/codex/app/browser.md)
-- **Claude Code**. If available, connect Claude in Chrome with `claude --chrome` and use `/chrome` to check the connection and permissions. Approve access to dm when prompted. Site permission alone does not establish writable page execution. Check the tools exposed in the session and run the same preflight. In Claude sessions without this capability, return local proofs or use T3 Code or another supported writable browser. [Claude Code Chrome integration](https://code.claude.com/docs/en/chrome)
+- **ChatGPT desktop app**: **Settings → Browser → Developer mode → Enable full CDP access**, then approve `foto.dm.de` when asked. This gives deep access to the browser, so remind the user to turn it off afterwards. An administrator may have disabled it. ChatGPT cannot upload files in its built-in browser, so name the exact layer files for the user to add. See the [browser documentation](https://learn.chatgpt.com/docs/browser.md?surface=app).
+- **Claude**: connect [Claude in Chrome](https://code.claude.com/docs/en/chrome) (`claude --chrome` in Claude Code, `/chrome` to check the connection) and approve `foto.dm.de` when asked.
+- Any other browser tool works if it passes the preflight, for example the T3 Code preview.
+
+### Continue without repair
+
+Use this only after the user accepted the risk.
+
+1. If the script runs, call `dmSticker.placeSheet(filenames, { artwork: "cutout" })`. Otherwise use [accessibility placement](#accessibility-placement).
+2. Compare every motif with its upload in **Vorschau**, letter by letter, and list everything dm removed or added.
+3. Add the sheet to the basket only when the user asked for an order and accepts the listed damage.
 
 ## Run and measure a batch
 
@@ -35,14 +46,14 @@ dm changed the synthetic rim in both writable benchmark runs. The helper restore
 
 ## Accessibility placement
 
-Use this route only when the user explicitly requests manual placement after the browser execution gate identifies a blocker. It needs only the browser tool's accessibility tree, screenshots, and real clicks, keys and drags. Use a single motif in a fresh draft. Confirm local uploads, screenshots, keyboard input and coordinate dragging are supported before uploading. If dragging cannot move and fit an empty frame, stop and provide a local proof or label the editor draft incomplete.
+Use this route when page scripts cannot run and the user chose to [continue without repair](#continue-without-repair). It needs only the browser tool's accessibility tree, screenshots, and real clicks, keys and drags. It is slow, so place and check one motif before continuing with the rest. If dragging cannot fit the empty frame to the bleed, stop, call the draft incomplete and hand over the local proofs.
 
 1. Read the interactive accessibility tree and find controls by role and meaning. Names may have changed. On 1 January 2027 they were **Fotofläche hinzufügen und Fotos finden**, an option per photo that starts with its filename, **Vergrößern, Ausschnitt wählen**, **Zoomstufe einstellen** and **Übernehmen und Modus verlassen**. Use a screenshot for the **Fotofläche** toolbar button and the corner handles, which the tree did not list.
-2. Click **Fotofläche** and keep the new frame empty. Drag its bottom-right corner, then its top-left corner, to the bleed edge just outside the white sheet. Take a screenshot after each drag and correct from the new position. Size the frame before adding the photo, because a drag on a filled frame overshot.
-3. Upload the exact proof layer through the page's file input. Keep the empty frame available for inserting the photo.
+2. Upload the layers through the page's file input.
+3. Click **Fotofläche** and keep the new frame empty. Drag its bottom-right corner, then its top-left corner, to the bleed edge just outside the white sheet. Take a screenshot after each drag and correct from the new position. Size the frame before adding the photo, because a drag on a filled frame overshot.
 4. Click the photo's option while the frame is selected. dm removes the background and zooms to the motif.
 5. Open **Vergrößern, Ausschnitt wählen**, focus **Zoomstufe einstellen**, press **Home**, then choose **Übernehmen und Modus verlassen**. The motif returns to its packed position.
-6. Inspect actual **Vorschau** against the exact upload and packed plan. Check lettering, fine details, rim, cut geometry, size and position. Report the single-motif result and mark the requested batch incomplete. If a capability is missing or dm damages the artwork, report the exact failure and use a supported writable session for recovery.
+6. Repeat for each layer, then compare **Vorschau** with the composite from the composer. If the controls for a step no longer exist, stop and tell the user instead of guessing.
 
 ## Manual placement and recovery
 
@@ -69,11 +80,11 @@ When a sheet was placed by hand, or the user shows you dm's images, run the comp
 python SKILL_DIR/scripts/compare_artwork.py UPLOAD.png DM_IMAGE.png
 ```
 
-Report each sticker's status and name the affected details. Compare at the same orientation and inspect against both a light and a contrasting background. Check pale interior details, tight borders, intentional holes, translucent accents and the space outside the silhouette. `changedPixels` counts material alpha or color changes, including damage confined to a few pixels. Use the CLI’s `newVisiblePixels` and `filledInteriorPixels` to distinguish an added mark outside the silhouette from a filled transparent hole. `lostTranslucentPixels` flags fading and erased translucent detail. Zoom into `changedBounds` in both images to locate and name the defect. The bounds are pixel coordinates in left, top, right, bottom order. A `damaged` result blocks printing even when the legacy artwork and border percentages round to zero or you cannot name the defect yet. An `intact` result still needs visual review.
+Report each sticker's `status` and name what changed (lost words, fine lines, white borders, filled holes). Zoom into `changedBounds` (left, top, right, bottom in pixels) in both images, on a light and a dark background, to find small defects. `newVisiblePixels` counts added marks, `filledInteriorPixels` the part of them inside a transparent hole, and `lostTranslucentPixels` faded translucent details. `damaged` blocks printing even when the percentages round to zero. `intact` still needs a visual check.
 
-If image dimensions differ, the CLI can verify an exact crop of transparent padding and reports `transparentPaddingOnly`. Check placement and cut geometry separately. For any other size mismatch, reconcile the crop and orientation before judging the artwork. Hold printing if you cannot compare reliably.
+`transparentPaddingOnly` means that dm only cropped empty space. Other images of different size, such as screenshots, cannot be compared this way: check every letter, line and border by eye.
 
-For damaged artwork, keep the source and restore the same upload with `dmSticker.placeSheet` in a fresh project after checking that the upload passed preflight. Compare the recovered artwork and contour in **Vorschau**. If you have only exported images, report the diagnosis and recovery steps and leave the print verdict pending a verified live proof.
+When artwork is `damaged`, dm's background removal is the cause and the user's files are fine, so do not edit or re-export them. Place the same files again with `placeSheet` in a fresh project. With exported images alone, explain the damage and the fix, but do not call the sheet ready to print.
 
 dm replaces every placed photo with its own cutout, which can delete lettering, fine details or the white border. `dmSticker.placeSheet(filenames)` compares each cutout with its upload, restores the uploaded photo when they differ, and waits for the new cut contours. Report each `artworkChecks` status to the user.
 
@@ -86,17 +97,18 @@ dm replaces every placed photo with its own cutout, which can delete lettering, 
 | `damaged` | dm changed the motif and nothing was restored, because you passed `{ artwork: "cutout" }`. | Place it again in a fresh project with the default. |
 | `not-checked` | The images could not be compared. The pointer and accessibility routes never compare them. | Compare every letter and detail with the upload in **Vorschau**. |
 
-- Do not add the sheet to the basket while `artworkVerified` is `false`, unless you compared every affected motif in **Vorschau** yourself.
+- Do not add the sheet to the basket while `artworkVerified` is `false`, unless you compared every affected motif in **Vorschau** yourself and the user accepted any damage you found.
 - If the helper throws because dm no longer offers the original or kept its cutout, do not use that draft. Continue with the recovery steps below.
 - A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering far from its motif can get its own contour.
 
 ## Compare Vorschau at the same scale
 
-1. Keep the unmodified source files and the exact preflighted full-bleed upload layers. Use the layers as the placement and appearance target, since cleanup, rotation, and layout rendering can change the source pixels. Save each draft URL, the layer filenames and hashes, and the `artworkChecks` result for each motif.
-2. After `placeSheet` finishes restoring any damaged artwork and the contours settle, open dm’s **Vorschau** and wait for the sheet to render. Save the actual preview image if accessible, or capture a native-resolution screenshot. For a screenshot, locate the four edges of the white sheet in the saved bitmap. Exclude the drop shadow and UI, and measure in bitmap pixels because CSS coordinates can differ on a high-density display.
-3. Composite the exact upload layers over white in their placement order. Crop the composite to trim using the layout’s bleed and sheet dimensions. For a 2 mm Express bleed, remove `width_px × 2 / (trim_width_mm + 4)` from each side and `height_px × 2 / (trim_height_mm + 4)` from the top and bottom. Resample that trim crop to the captured sheet’s pixel dimensions. Align by the sheet edges and keep the original position, orientation, and aspect ratio of every motif. A side-by-side or an alternating view makes omissions and shifts easier to see.
-4. Check every motif’s lettering, white rim, interior detail, and edges against the target. Check the magenta contours separately for one closed, distinct contour per intended sticker, with adequate spacing and clearance from trim. For a size or placement claim, compare corresponding visible artwork features or fit the colored artwork of each motif while excluding the contour. Convert pixel offsets to millimeters using the measured sheet width and height in pixels and the product’s trim dimensions. Report any measured shift or scale difference before applying any alignment correction to an artwork comparison. If a white rim blends into the white sheet, record any part whose fidelity cannot be judged.
-5. Save the paired proof and report which motifs passed the visual comparison. `restored` confirms that the frame uses the uploaded photo handle. The damage counts describe the automatic cutout before restoration. Report exact RGBA equality only after comparing the active full-resolution restored raster with the exact upload at matching dimensions and recording any alignment adjustment. dm may serve a smaller raster to the editor, and Vorschau contains a rendered sheet with cut overlays. A comparison of either at a different scale establishes visual fidelity only. Physical print verification requires a print.
+1. Once the contours settle, open **Vorschau** and save its image or a native-resolution screenshot. Crop it to the white sheet, without shadow or controls.
+2. Composite the exact upload layers over white, crop the 2 mm bleed from each side and resample to the size of the captured sheet. Do not move, rotate or stretch single motifs to make them match.
+3. Compare the two side by side. Check lettering, white rim, interior details, size and position of every motif. Name any part that cannot be judged, such as a white rim on the white sheet.
+4. Check for one closed magenta contour per motif, separate from its neighbours and inside trim.
+
+This confirms the artwork visually. Do not claim exact pixels or a verified print from it.
 
 ## Recover artwork changed by dm
 
