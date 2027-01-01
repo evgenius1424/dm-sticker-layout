@@ -19,6 +19,8 @@ python SKILL_DIR/scripts/clean_stickers.py CLEANED --output PREFLIGHT --mode pre
 - **Stained edges.** Recolours partly transparent outer edge pixels to white when the nearest opaque pixel is white. Alpha and the silhouette stay unchanged.
 - **Gray rim and hidden RGB.** Applies the `targeted-gray-rim` repair and sets transparent pixels to white RGB.
 
+dm's background removal reacts to the colour stored behind transparent pixels. In draft tests with one white-rimmed disc, grey haze became a solid speckled ring, and black or grey behind the transparency left dark flecks. White left none. Upload the PNGs from `compose.py --layers` unchanged, because exporting them again through a browser canvas stores black. With white behind the transparency, dm can also drop the white rim and cut about 2 mm outside the coloured art, so check the rim width in **Vorschau**.
+
 Coloured art that reaches the edge, soft shadows and glows wider than two pixels, and detached details above alpha 32 stay. A detached detail that is fainter than that is removed, so compare `difference.png` with the source. Preflight reports the same defects as `haze_pixels` and `stained_edge_pixels`. `compose.py --layers` repeats the haze and edge repair after scaling, because resampling creates both again.
 
 ## Diagnostics and cleanup modes

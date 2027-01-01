@@ -1,5 +1,12 @@
 // Optional browser-console helper for the dm Foto Freiform Sticker editor.
 window.dmSticker = (() => {
+  const OPAQUE_ALPHA = 128;
+  const CLEAR_ALPHA = 16;
+  const WHITE_MIN = 215;
+  const COLOR_TOLERANCE = 40;
+  const MAX_CHANGED_SHARE = 0.002;
+  const SOLID_BACKGROUND_SHARE = 0.99;
+
   const page = () => document.querySelector("svg.product-svg");
 
   function required(element, label) {
@@ -146,12 +153,12 @@ window.dmSticker = (() => {
       photo.click();
     },
 
-    async placeSheet(filenames, { method = "auto", artwork = "cutout", fast = true } = {}) {
+    async placeSheet(filenames, { method = "auto", artwork = "auto", fast = true } = {}) {
       if (!["auto", "state", "pointer"].includes(method)) {
         throw new Error("Choose method auto, state or pointer.");
       }
-      if (!["cutout", "original"].includes(artwork)) {
-        throw new Error("Choose artwork cutout or original.");
+      if (!["auto", "cutout", "original"].includes(artwork)) {
+        throw new Error("Choose artwork auto, cutout or original.");
       }
       if (artwork === "original" && method === "pointer") {
         throw new Error("Original artwork needs the state method.");
@@ -169,7 +176,50 @@ window.dmSticker = (() => {
         if (editor) return placeWithState(editor, filenames, artwork);
       }
       const result = await this.placeSheetWithPointer(filenames, { fast });
-      return { ...result, method: "pointer", fallbackReason };
+      return {
+        ...result,
+        method: "pointer",
+        fallbackReason,
+        artworkVerified: false,
+        artworkChecks: filenames.map(filename => ({ filename, status: "not-checked" })),
+      };
+    },
+
+    compareArtwork(upload, placed) {
+      if (upload.width !== placed.width || upload.height !== placed.height) {
+        throw new Error("The upload and dm's image have different sizes");
+      }
+      const pixels = upload.width * upload.height;
+      let visible = 0;
+      let art = 0;
+      let lostArt = 0;
+      let lostBorder = 0;
+      let added = 0;
+      for (let start = 0; start < pixels * 4; start += 4) {
+        const before = upload.data.subarray(start, start + 4);
+        const after = placed.data.subarray(start, start + 4);
+        if (before[3] <= OPAQUE_ALPHA) {
+          if (before[3] <= CLEAR_ALPHA && after[3] > OPAQUE_ALPHA) added++;
+          continue;
+        }
+        visible++;
+        if (Math.min(before[0], before[1], before[2]) < WHITE_MIN) {
+          art++;
+          if ([0, 1, 2].some(channel => Math.abs(onWhite(before, channel) - onWhite(after, channel)) > COLOR_TOLERANCE)) {
+            lostArt++;
+          }
+        } else if (after[3] <= OPAQUE_ALPHA) {
+          lostBorder++;
+        }
+      }
+      const limit = visible * MAX_CHANGED_SHARE;
+      return {
+        solidBackground: visible >= pixels * SOLID_BACKGROUND_SHARE,
+        damaged: lostArt > limit || lostBorder > limit || added > limit,
+        lostArtworkPercent: percent(lostArt, art),
+        lostBorderPercent: percent(lostBorder, visible - art),
+        addedPixels: added,
+      };
     },
 
     async placeSheetWithPointer(filenames, { fast = true } = {}) {
@@ -437,12 +487,12 @@ window.dmSticker = (() => {
         editor.sheet, editor.pageInfo, handles[index], frame)));
       if (artwork === "original") {
         await Promise.all(frames.map(frame => cutouts.restoreBackgroundOfImage(frame)));
-        const changed = filenames.filter((filename, index) => frames[index].fileHandle.clientFileName !== filename);
-        if (changed.length) throw new Error(`dm kept its cutout for ${changed.join(", ")}. Retry in a fresh project.`);
+        requireOriginals(frames, handles);
       }
       frames.forEach(showWholePhoto);
       return frames;
     });
+    const artworkChecks = await checkArtwork(editor, handles, items, filenames, artwork);
     const placedAt = performance.now();
     await waitFor(() => countCuts() >= filenames.length, "dm cut contours", 15000);
     const artworks = sheetArtworks(page());
@@ -454,6 +504,8 @@ window.dmSticker = (() => {
       ...window.dmSticker.inspect(),
       method: "state",
       artwork,
+      artworkVerified: artworkChecks.every(check => ["intact", "original", "restored"].includes(check.status)),
+      artworkChecks,
       expectedContours: filenames.length,
       contourCountMatches: contours === filenames.length,
       uploadWaitMs: Math.round(uploadedAt - started),
@@ -461,6 +513,88 @@ window.dmSticker = (() => {
       contourWaitMs: Math.round(performance.now() - placedAt),
       elapsedMs: Math.round(performance.now() - started),
     };
+  }
+
+  async function checkArtwork(editor, handles, frames, filenames, artwork) {
+    await waitFor(() => countCuts() >= frames.length, "dm cutout contours", 8000).catch(() => {});
+    const checks = await Promise.all(frames.map(async (frame, index) => {
+      const filename = filenames[index];
+      if (frame.fileHandle === handles[index]) return { filename, status: "original" };
+      try {
+        const { solidBackground, damaged, ...changes } = await compareWithUpload(handles[index], frame);
+        const status = solidBackground ? "solid-background" : damaged ? "damaged" : "intact";
+        return { filename, status, ...changes };
+      } catch (error) {
+        return { filename, status: "not-checked", reason: error.message };
+      }
+    }));
+    const damaged = checks.flatMap((check, index) => check.status === "damaged" ? [index] : []);
+    if (artwork !== "auto" || !damaged.length) return checks;
+
+    const cutouts = editor.service.smitService;
+    if (typeof cutouts?.restoreBackgroundOfImage !== "function") {
+      throw new Error(`dm changed the artwork and no longer offers the original. ${JSON.stringify(checks)}`);
+    }
+    const previousCuts = cutShapes();
+    await editor.zone.run(async () => {
+      await Promise.all(damaged.map(index => cutouts.restoreBackgroundOfImage(frames[index])));
+      damaged.forEach(index => showWholePhoto(frames[index]));
+    });
+    requireOriginals(damaged.map(index => frames[index]), damaged.map(index => handles[index]));
+    for (const index of damaged) checks[index].status = "restored";
+    await waitForNewCuts(previousCuts);
+    return checks;
+  }
+
+  function requireOriginals(frames, handles) {
+    const changed = handles.filter((photo, index) => frames[index].fileHandle !== photo);
+    if (changed.length) {
+      const names = changed.map(photo => photo.clientFileName).join(", ");
+      throw new Error(`dm kept its cutout for ${names}. Retry in a fresh project.`);
+    }
+  }
+
+  async function compareWithUpload(upload, frame) {
+    const template = await waitFor(() => sheetArtworks(page()).map(imageUrl)
+      .find(url => /\/photos\/[^/?]+\.image/.test(url)), "dm photo address");
+    const [before, after] = await Promise.all([upload, frame.fileHandle]
+      .map(photo => readPixels(template.replace(/\/photos\/[^/?]+\.image/, `/photos/${photo._id}.image`))));
+    return window.dmSticker.compareArtwork(before, after);
+  }
+
+  async function readPixels(url) {
+    const response = await fetch(url, { credentials: "include" });
+    if (!response.ok) throw new Error(`dm's image could not be loaded (${response.status})`);
+    const bitmap = await createImageBitmap(await response.blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+    context.drawImage(bitmap, 0, 0);
+    return context.getImageData(0, 0, bitmap.width, bitmap.height);
+  }
+
+  async function waitForNewCuts(previous) {
+    let last = previous;
+    await waitFor(() => {
+      const current = cutShapes();
+      const settled = current && current !== previous && current === last;
+      last = current;
+      return settled;
+    }, "updated cut contours", 15000);
+  }
+
+  function imageUrl(image) {
+    return image.getAttribute("href") || image.getAttribute("xlink:href") || "";
+  }
+
+  function cutShapes() {
+    return [...page().querySelectorAll('path[stroke="#FF00FF" i]')].map(path => path.getAttribute("d")).join("|");
+  }
+
+  function onWhite(pixel, channel) {
+    return 255 + (pixel[channel] - 255) * pixel[3] / 255;
+  }
+
+  function percent(part, whole) {
+    return whole ? Math.round(part / whole * 1000) / 10 : 0;
   }
 
   function addFullBleedFrame({ service, sheet, pageInfo }) {
