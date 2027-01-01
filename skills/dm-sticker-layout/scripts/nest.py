@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from scipy.signal import fftconvolve
 
+from clean_stickers import has_solid_background
 from compose import load_artwork, positive, nonnegative, scale_artwork
 
 MASK_PPM = 4  # Model the contour on a sub-millimetre grid.
@@ -376,6 +377,8 @@ def main():
                         help="allow rotation in maximize-size mode for this relative size gain")
     parser.add_argument("--tries", type=int, default=12, help="packing attempts per candidate size")
     parser.add_argument("--budget", type=positive, default=30, help="seconds per search (upright and allowed angles)")
+    parser.add_argument("--allow-rectangles", action="store_true",
+                        help="pack solid rectangles after the user confirmed that they are not leftover backgrounds")
     parser.add_argument("--out", type=Path, default=Path("."))
     args = parser.parse_args()
     files = []
@@ -406,6 +409,11 @@ def main():
         stickers = [Sticker(path, contours.get(path), sizes.get(path), args.measured_only) for path in files]
     except (OSError, ValueError) as error:
         parser.error(str(error))
+    rectangles = [sticker.path.name for sticker in stickers
+                  if has_solid_background(np.asarray(sticker.image.getchannel("A")))]
+    if rectangles and not args.allow_rectangles:
+        parser.error(f"solid rectangle, probably a leftover background: {', '.join(rectangles)}. Remove the background "
+                     "in a working copy, or ask the user and pass --allow-rectangles if the rectangle is intended")
     radii = args.border, args.smooth, args.gap / 2
     upright = search(stickers, [0], args, radii) if 0 in args.angles else None
     best, mode = upright, "upright"

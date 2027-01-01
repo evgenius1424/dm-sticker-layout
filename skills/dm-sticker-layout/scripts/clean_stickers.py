@@ -40,6 +40,7 @@ HAZE_MAX_ALPHA = 32
 SOLID_ALPHA = 128
 EDGE_WIDTH = 2
 EDGE_WHITE_MIN = 235
+SOLID_BACKGROUND_SHARE = 0.99
 
 
 def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
@@ -49,6 +50,15 @@ def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
     faint = (alpha > 0) & ~visible
     haze = faint & ~ndi.binary_dilation(visible, structure=STRUCTURE)
     return haze & ~soft_artwork(alpha, alpha >= SOLID_ALPHA, faint)
+
+
+def has_solid_background(alpha):
+    solid = alpha >= SOLID_ALPHA
+    rows, columns = np.flatnonzero(solid.any(axis=1)), np.flatnonzero(solid.any(axis=0))
+    if not rows.size:
+        return False
+    area = (rows[-1] - rows[0] + 1) * (columns[-1] - columns[0] + 1)
+    return bool(np.count_nonzero(solid) >= area * SOLID_BACKGROUND_SHARE)
 
 
 def stained_edge_mask(arr):
@@ -137,6 +147,7 @@ def analyse(image, near_alpha):
         'transparent_pixels': int(np.count_nonzero(alpha == 0)),
         'partial_pixels': int(np.count_nonzero((alpha > 0) & (alpha < 255))),
         'opaque_pixels': int(np.count_nonzero(alpha == 255)),
+        'solid_background': has_solid_background(alpha),
         'near_invisible_pixels': int(np.count_nonzero((alpha > 0) & (alpha <= near_alpha))),
         'near_invisible_outside_main': int(np.count_nonzero(outside & (alpha <= near_alpha))),
         'nonwhite_transparent_pixels': int(np.count_nonzero((alpha == 0) & np.any(arr[:, :, :3] != 255, axis=2))),
@@ -299,6 +310,8 @@ def main():
             dpi = src.info.get('dpi')
             profile = src.info.get('icc_profile') or srgb
             initial = analyse(before, args.near_alpha)
+            if initial['solid_background']:
+                print(f'{path}: the artwork is a solid rectangle, so a leftover background would be printed. This cleaner does not remove it.')
             if read_only:
                 after = before.copy()
                 changes = {'modified_pixels': 0, 'modified_regions': {'count': 0, 'regions': [], 'truncated': False}}
@@ -327,6 +340,7 @@ def main():
                 Image.fromarray(candidates.astype(np.uint8) * 255).save(report_dir / 'gray-rim-candidates.png')
                 if args.mode == 'preflight':
                     findings = {
+                        'solid_background': initial['solid_background'],
                         'haze_pixels': int(haze_mask(np.asarray(before)[:, :, 3]).sum()),
                         'stained_edge_pixels': int(stained_edge_mask(np.asarray(before)).sum()),
                         'gray_rim_candidate_pixels': report['gray_rim_candidates']['pixels'],

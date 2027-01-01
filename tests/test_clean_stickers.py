@@ -153,6 +153,7 @@ class CleanerTest(unittest.TestCase):
 
     def test_dm_ready_removes_connected_haze_and_background_stain(self):
         artwork = self.white_sticker()
+        artwork[36:46, 36:46] = [255, 255, 255, 0]
         artwork[14, 15:45] = [140, 141, 138, 120]
         artwork[9:14, 20:30] = [137, 138, 133, 6]
         artwork[2:8, 50:58] = [137, 138, 133, 26]

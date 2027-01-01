@@ -23,7 +23,9 @@ class LayoutTest(unittest.TestCase):
             ImageDraw.Draw(shape).rectangle((10, 10, 79, 99), fill="red")
             shape.save(self.art / f"sticker-{index}.png")
 
-    def command(self, script, *args, success=True):
+    def command(self, script, *args, success=True, rectangles=True):
+        if script == "nest.py" and rectangles:
+            args = (*args, "--allow-rectangles")
         result = subprocess.run(
             [sys.executable, str(SCRIPTS / script), *map(str, args)],
             capture_output=True, text=True, cwd=self.root, timeout=30,
@@ -193,6 +195,12 @@ class LayoutTest(unittest.TestCase):
     def test_default_short_side_is_50mm(self):
         self.pack("--pages", 1)
         self.assertEqual(self.read("layout.json")["short_mm"], 50)
+
+    def test_unconfirmed_rectangle_is_not_packed(self):
+        result = self.command("nest.py", self.art, "--out", self.out, success=False, rectangles=False)
+        self.assertIn("sticker-0.png", result.stderr)
+        self.assertIn("--allow-rectangles", result.stderr)
+        self.assertFalse(self.out.exists())
 
     def test_fully_transparent_input_fails_with_filename(self):
         Image.new("RGBA", (30, 30)).save(self.art / "empty.png")
