@@ -1,6 +1,7 @@
 .venv/
 out*/
 *.png
+!skills/*/evals/files/*.png
 __pycache__/
 .DS_Store
 

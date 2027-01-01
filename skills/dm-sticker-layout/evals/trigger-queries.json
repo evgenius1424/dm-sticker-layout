@@ -1,0 +1,82 @@
+[
+  {
+    "query": "Clean the stickers in ~/Downloads/Stickers and fit them onto as few dm sheets as possible, 50 mm short side",
+    "should_trigger": true
+  },
+  {
+    "query": "i have like 30 pngs from midjourney and want real die cut stickers from the dm around the corner, can you set that up",
+    "should_trigger": true
+  },
+  {
+    "query": "Kannst du meine Sticker für dm Foto Freiform Sticker vorbereiten? Liegen in ~/Bilder/sticker",
+    "should_trigger": true
+  },
+  {
+    "query": "dm cut off half the lettering on my sticker in the Vorschau, how do I fix the contour?",
+    "should_trigger": true
+  },
+  {
+    "query": "Prepare a Sticker Express-Abholung basket for the dm in Karlsruhe with these two sheets",
+    "should_trigger": true
+  },
+  {
+    "query": "My stickers from the dm Fotostation came out with little grey specks around the edge. Check the PNGs before I print again",
+    "should_trigger": true
+  },
+  {
+    "query": "how many 45mm stickers fit on one dm freiform sheet? i've got 12 designs in ./art",
+    "should_trigger": true
+  },
+  {
+    "query": "two of my stickers got merged into one pink outline in the dm editor, can you space them out",
+    "should_trigger": true
+  },
+  {
+    "query": "Ich will meine selbstgemalten Aufkleber heute noch bei dm ausdrucken, kannst du das Layout machen?",
+    "should_trigger": true
+  },
+  {
+    "query": "place all these transparent pngs in the foto.dm.de sticker editor for me, dragging them one by one takes forever",
+    "should_trigger": true
+  },
+  {
+    "query": "Order 50 glossy 10x15 photo prints from dm for pickup tomorrow",
+    "should_trigger": false
+  },
+  {
+    "query": "Make a WhatsApp sticker pack out of these PNGs",
+    "should_trigger": false
+  },
+  {
+    "query": "Remove the background from this product photo for my web shop",
+    "should_trigger": false
+  },
+  {
+    "query": "Lay out my holiday pictures in a CEWE Fotobuch",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a print-then-cut file for my Cricut with these stickers",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a CSS sprite packer that fits icons onto one sheet",
+    "should_trigger": false
+  },
+  {
+    "query": "Draft a DM to a customer whose sticker order is late",
+    "should_trigger": false
+  },
+  {
+    "query": "Design a cute frog sticker illustration for me",
+    "should_trigger": false
+  },
+  {
+    "query": "Create an A4 sheet of address labels from this CSV for my office printer",
+    "should_trigger": false
+  },
+  {
+    "query": "Is the dm in Freiburg open on Sunday?",
+    "should_trigger": false
+  }
+]
