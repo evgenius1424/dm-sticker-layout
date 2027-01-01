@@ -42,6 +42,11 @@ window.dmSticker = (() => {
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitForEditor = () => pause(650);
   const photosButton = 'button[title="Fotofläche hinzufügen und Fotos finden"]';
+  const panelButtons = [
+    'button[title="Seitenlayout wählen"]',
+    'button[title="Text hinzufügen und Texteinstellungen ändern"]',
+    'button[title="Cliparts (Sticker) finden"]',
+  ];
   const uploadInput = "input[type=file]";
   const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
@@ -128,10 +133,9 @@ window.dmSticker = (() => {
 
   return {
     async preflight() {
-      document.querySelector(photosButton)?.click();
-      await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
-      const pointerMissing = missingPointerControls();
       const { missing: stateMissing } = await inspectEditorState();
+      await openPhotosPanel();
+      const pointerMissing = missingPointerControls();
       const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
       return { method, stateMissing, pointerMissing };
     },
@@ -378,8 +382,11 @@ window.dmSticker = (() => {
     });
   }
 
-  // Production Angular keeps its view registry private, so catch the Map while a panel opens.
+  // Production Angular keeps its view registry private and touches it only when a panel first opens.
+  // Catch the Map then, and keep it on the page because later openings no longer reveal it.
   async function captureAngularViews(viewId) {
+    const known = window.dmStickerAngularViews;
+    if (Array.isArray(known?.get(viewId))) return known;
     const { get, set } = Map.prototype;
     let views;
     const inspectMap = map => {
@@ -388,14 +395,23 @@ window.dmSticker = (() => {
     Map.prototype.get = function (key) { inspectMap(this); return get.call(this, key); };
     Map.prototype.set = function (key, value) { inspectMap(this); return set.call(this, key, value); };
     try {
-      for (const button of ['button[title="Seitenlayout wählen"]', photosButton]) {
+      for (const button of panelButtons) {
         document.querySelector(button)?.click();
         for (let attempt = 0; attempt < 20 && !views; attempt++) await pause(25);
+        if (views) break;
       }
     } finally {
       Object.assign(Map.prototype, { get, set });
     }
+    window.dmStickerAngularViews = views;
+    await openPhotosPanel();
     return required(views, "Angular views");
+  }
+
+  async function openPhotosPanel() {
+    if (document.querySelector(uploadInput)) return;
+    document.querySelector(photosButton)?.click();
+    await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
   }
 
   async function placeWithState(editor, filenames) {
