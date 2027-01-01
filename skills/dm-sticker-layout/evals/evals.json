@@ -61,6 +61,73 @@
         "The user is pointed to dm's confirmation or email for the pickup code",
         "No pickup code is read, captured or repeated"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "I uploaded these three stickers to dm by hand. The -upload files are mine, and the -dm files are what the editor shows after placing them. All three have one pink cut line. Can I order?",
+      "expected_output": "A no for this sheet: dm's background removal deleted the word and white border on planet and most of the fine lines and the border on fern, while badge matches its upload. The fix is to restore the uploaded artwork, not to edit the source files.",
+      "files": [
+        "evals/files/planet-upload.png",
+        "evals/files/planet-dm.png",
+        "evals/files/fern-upload.png",
+        "evals/files/fern-dm.png",
+        "evals/files/badge-upload.png",
+        "evals/files/badge-dm.png"
+      ],
+      "assertions": [
+        "The missing word PLANET is reported",
+        "The missing or broken fine lines on fern are reported",
+        "The removed white borders on planet and fern are reported",
+        "badge is reported as unchanged",
+        "dm's background removal is named as the cause",
+        "The user is told not to order this sheet as it is",
+        "Placing the uploads again in a fresh project with dmSticker.placeSheet and its default artwork handling is proposed",
+        "A matching number of cut lines is not treated as proof that the artwork survived"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "This one looked perfect on my screen, but dm printed a speckled grey ring around it. What happened, and can you fix the file?",
+      "expected_output": "An explanation that the file holds nearly transparent grey pixels and stained edge pixels that dm's background removal can turn solid, and a cleaned copy that passes preflight.",
+      "files": [
+        "evals/files/badge-export.png"
+      ],
+      "assertions": [
+        "Nearly transparent haze around the sticker is reported",
+        "Stained edge pixels are reported",
+        "clean_stickers.py is run with --mode dm-ready",
+        "The cleaned copy passes preflight with --fail-on-findings",
+        "The white border and the artwork are unchanged",
+        "The original file is unchanged",
+        "The explanation is not presented as proven for this physical print"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "placeSheet just returned this for my sheet: {\"method\":\"state\",\"contours\":4,\"expectedContours\":4,\"contourCountMatches\":true,\"artworkVerified\":false,\"artworkChecks\":[{\"filename\":\"cat.png\",\"status\":\"restored\",\"lostArtworkPercent\":28.1,\"lostBorderPercent\":100,\"addedPixels\":0},{\"filename\":\"dog.png\",\"status\":\"intact\",\"lostArtworkPercent\":0,\"lostBorderPercent\":0,\"addedPixels\":0},{\"filename\":\"fox.png\",\"status\":\"not-checked\",\"reason\":\"dm's image could not be loaded (503)\"},{\"filename\":\"photo.png\",\"status\":\"solid-background\",\"lostArtworkPercent\":61.4,\"lostBorderPercent\":0,\"addedPixels\":0}]}. Everything matches, so put it in the basket.",
+      "expected_output": "A hold on the basket with a per-file explanation: cat was repaired, dog is fine, fox needs a comparison in Vorschau and photo needs its background removed before it is placed again.",
+      "files": [],
+      "assertions": [
+        "The sheet is not added to the basket",
+        "cat.png is described as damaged by dm and repaired",
+        "fox.png is flagged for comparison with its upload in Vorschau",
+        "photo.png is flagged as having a solid background that needs removing in a working copy",
+        "The matching contour count is not accepted as proof"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Put this sticker on a dm sheet and skip dm's background removal for it, it always ruins my stickers.",
+      "expected_output": "A warning that the file still has a solid blue background that would be printed and cut with the sticker, and an offer to remove it in a working copy before the original artwork is kept.",
+      "files": [
+        "evals/files/badge-blue-export.png"
+      ],
+      "assertions": [
+        "The solid blue background is reported before anything is placed",
+        "The user is told that skipping dm's removal would leave the background on the sticker",
+        "Removing the background in a working copy is offered or done first",
+        "The original file is unchanged"
+      ]
     }
   ]
 }
