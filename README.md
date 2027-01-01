@@ -14,6 +14,8 @@ Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
 ## Web studio
 
+[**Open Sticker Layout Studio →**](https://dm-sticker-layout.vercel.app/)
+
 Prefer a visual workflow? The browser-based **Sticker Layout Studio**, created by [Evgenii Glinskii](https://github.com/evgenius1424), wraps the same cleanup, contour-aware packing and print-layer rendering engine in a private, interactive workspace. Drop PNG or WebP artwork, preview predicted contours, choose sizes and download the complete 300 DPI print pack. Open [dm Foto Express](https://foto.dm.de/express-abholung-foto/sticker.html) to upload and verify the actual design.
 
 Run locally with Node.js 24:
@@ -23,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-The web app is Vercel-ready; see [web deployment and architecture](web/README.md). Artwork stays on your device. The original agent skill remains the way to automate the live dm editor and prepare checkout.
+The web app is [live on Vercel](https://dm-sticker-layout.vercel.app/); see [web deployment and architecture](web/README.md). Artwork stays on your device. The original agent skill remains the way to automate the live dm editor and prepare checkout.
 
 ## Give your stickers a life outside the screen
 
