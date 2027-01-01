@@ -16,7 +16,8 @@ SOLID_BACKGROUND_SHARE = 0.99
 NEXT_STEPS = {
     'intact': "dm kept the artwork.",
     'damaged': "dm's background removal damaged the artwork. The upload is fine: do not order, and place the same file "
-               "again with dmSticker.placeSheet in a fresh project, which restores it.",
+               "again with dmSticker.placeSheet in a fresh project, which restores it. Look at both images and name "
+               "the missing words, lines and white border to the user.",
     'solid-background': "The upload fills its whole rectangle. Do not order. Remove the background in a working copy, "
                         "unless the user confirms that the sticker is meant to be that rectangle.",
 }

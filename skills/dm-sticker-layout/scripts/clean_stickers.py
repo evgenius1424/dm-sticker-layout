@@ -53,7 +53,12 @@ def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
 
 
 def has_solid_background(alpha):
-    return bool(np.count_nonzero(alpha >= SOLID_ALPHA) >= alpha.size * SOLID_BACKGROUND_SHARE)
+    solid = alpha >= SOLID_ALPHA
+    rows, columns = np.flatnonzero(solid.any(axis=1)), np.flatnonzero(solid.any(axis=0))
+    if not rows.size:
+        return False
+    area = (rows[-1] - rows[0] + 1) * (columns[-1] - columns[0] + 1)
+    return bool(np.count_nonzero(solid) >= area * SOLID_BACKGROUND_SHARE)
 
 
 def stained_edge_mask(arr):
@@ -306,7 +311,7 @@ def main():
             profile = src.info.get('icc_profile') or srgb
             initial = analyse(before, args.near_alpha)
             if initial['solid_background']:
-                print(f'{path}: solid background fills the image and would be printed. This cleaner does not remove it.')
+                print(f'{path}: the artwork is a solid rectangle, so a leftover background would be printed. This cleaner does not remove it.')
             if read_only:
                 after = before.copy()
                 changes = {'modified_pixels': 0, 'modified_regions': {'count': 0, 'regions': [], 'truncated': False}}
