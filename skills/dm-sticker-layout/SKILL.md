@@ -50,6 +50,7 @@ uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL
 uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL_DIR/scripts/clean_stickers.py LAYERS --output PREFLIGHT --mode preflight --fail-on-findings
 ```
 
+- `scripts/compare_artwork.py UPLOAD DM_IMAGE` reports what dm's background removal deleted. Run it whenever you have both images, because missing borders and lines are easy to overlook.
 - A job that fits on one sheet writes `layout.json` instead of `manifest.json`. Pass that file to `compose.py`.
 - `scripts/editor.js` is evaluated inside dm’s editor page. See [editor.md](references/editor.md#batch-placement).
 

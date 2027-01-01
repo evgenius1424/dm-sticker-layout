@@ -11,6 +11,7 @@ from PIL import Image
 SKILL = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout"
 EDITOR = SKILL / "scripts" / "editor.js"
 CLEANER = SKILL / "scripts" / "clean_stickers.py"
+COMPARER = SKILL / "scripts" / "compare_artwork.py"
 SAMPLES = SKILL / "evals" / "files"
 CLEAR = [255, 255, 255, 0]
 WHITE = [255, 255, 255, 255]
@@ -68,6 +69,28 @@ class ArtworkCheckTest(unittest.TestCase):
         self.assertTrue(compare(sample("badge-blue-export"), sample("badge-dm"))["solidBackground"])
 
 
+class CompareScriptTest(unittest.TestCase):
+    def test_script_agrees_with_the_editor_check(self):
+        for upload, placed, status in (
+            ("planet-upload", "planet-dm", "damaged"),
+            ("fern-upload", "fern-dm", "damaged"),
+            ("badge-upload", "badge-dm", "intact"),
+            ("badge-blue-export", "badge-dm", "solid-background"),
+        ):
+            with self.subTest(upload):
+                result = json.loads(run_comparison(upload, placed).stdout)
+                self.assertEqual(result["status"], status)
+                if shutil.which("node"):
+                    expected = compare(sample(upload), sample(placed))
+                    for field in ("lostArtworkPercent", "lostBorderPercent", "addedPixels"):
+                        self.assertAlmostEqual(result[field], expected[field], delta=0.1)
+
+    def test_script_rejects_different_sizes(self):
+        result = run_comparison("planet-upload", "leaf")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("different sizes", result.stderr)
+
+
 class CleanerSampleTest(unittest.TestCase):
     def test_solid_background_fails_preflight(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -87,6 +110,11 @@ class CleanerSampleTest(unittest.TestCase):
             self.assertGreater(findings["stained_edge_pixels"], 0)
             self.assertEqual(clean(source, root / "ready", "dm-ready"), 0)
             self.assertEqual(clean(root / "ready/badge-export.png", root / "after", "preflight", "--fail-on-findings"), 0)
+
+
+def run_comparison(upload, placed):
+    command = [sys.executable, str(COMPARER), str(SAMPLES / f"{upload}.png"), str(SAMPLES / f"{placed}.png")]
+    return subprocess.run(command, capture_output=True, text=True, timeout=30)
 
 
 def clean(source, output, mode, *options):

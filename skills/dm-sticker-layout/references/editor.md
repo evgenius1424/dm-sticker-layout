@@ -52,6 +52,14 @@ After resetting the crop in step 5, `dmSticker.inspect()` reports the bleed, sel
 
 ## Check the artwork dm shows
 
+When a sheet was placed by hand, or the user shows you dm's images, run the comparison for every pair instead of judging by eye:
+
+```sh
+python SKILL_DIR/scripts/compare_artwork.py UPLOAD.png DM_IMAGE.png
+```
+
+Report each sticker's `status`, what is missing (name lost words, fine lines and white borders) and the `nextStep`. When artwork is `damaged`, dm's background removal is the cause and the user's files are fine, so do not edit or re-export them. Place the same files again with `placeSheet` in a fresh project. Screenshots have a different size and cannot be compared this way: check every letter, line and border against the upload.
+
 dm replaces every placed photo with its own cutout, which can delete lettering, fine details or the white border. `dmSticker.placeSheet(filenames)` compares each cutout with its upload, restores the uploaded photo when they differ, and waits for the new cut contours. Report each `artworkChecks` status to the user.
 
 | Status | Meaning | Next step |
@@ -59,7 +67,7 @@ dm replaces every placed photo with its own cutout, which can delete lettering, 
 | `intact` | dm's image matches the upload. | Inspect **Vorschau**. |
 | `restored` | dm damaged the motif and the upload was put back. `lostArtworkPercent`, `lostBorderPercent` and `addedPixels` describe the damage. | Say what was repaired, then inspect **Vorschau**. |
 | `original` | The upload was kept because you passed `{ artwork: "original" }`. | Inspect **Vorschau**. |
-| `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Ask the user unless it is clear. Remove a leftover background in a working copy, clean it and place it again. For a sticker meant to be rectangular, place it again with `{ artwork: "original" }`. |
+| `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Do not order. Tell the user the background has to be removed in a working copy, then clean it and place it again. Only if the user confirms that the sticker is meant to be that rectangle, place it again with `{ artwork: "original" }`. |
 | `damaged` | dm changed the motif and nothing was restored, because you passed `{ artwork: "cutout" }`. | Place it again in a fresh project with the default. |
 | `not-checked` | The images could not be compared. The pointer and accessibility routes never compare them. | Compare every letter and detail with the upload in **Vorschau**. |
 
