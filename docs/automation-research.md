@@ -36,3 +36,11 @@ Six draft-only runs exercised one through five synthetic motifs, including an al
 Placement in the editor helper took 2.12 seconds for one motif and 11.05 seconds for five. These intervals exclude project setup, upload and print-preview rendering. Reopened print previews took 9.47–11.85 seconds across concurrent tabs, including tool round trips and a short settle allowance. The current helper took 4.46 seconds for two synthetic motifs at 52 and 43 mm and 5.12 seconds for the previously recovered fence and jacket artwork. These are individual runs, with no speedup claimed over a paired baseline.
 
 An independent visual review found small flecks around some tinted edges and one contour bulge. White-rim motifs consistently received closer live cuts than the offline estimate. The two real artwork proofs recovered the original lettering and fence buildings using their established upload orientations. Draft checks establish placement behavior. Assess image fidelity separately and require a physical print to evaluate the cutter and paper.
+
+## Direct placement benchmark
+
+Measured on 1 January 2027 with five synthetic 1844 × 1240 px layers in fresh Express drafts, without ordering. The pointer helper took 11.0 and 11.3 seconds after upload. Direct placement through the editor state took 1.9 and 2.2 seconds from the start of the upload to five cut contours. These are two runs each on one machine and connection.
+
+Four of five cut contours matched the pointer result exactly and the fifth differed by at most 0.235 mm. Two direct runs matched each other exactly. One direct draft also showed all five motifs in dm's server-rendered **Vorschau** and kept its frames and contours after a page reload. With the state lookup disabled on purpose, the helper fell back to the pointer route and completed the sheet.
+
+The direct route relies on private names in dm's Angular editor, so a dm release can break it. The helper checks those names before it changes the draft.

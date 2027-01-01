@@ -41,6 +41,13 @@ window.dmSticker = (() => {
 
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitForEditor = () => pause(650);
+  const photosButton = 'button[title="Fotofläche hinzufügen und Fotos finden"]';
+  const panelButtons = [
+    'button[title="Seitenlayout wählen"]',
+    'button[title="Text hinzufügen und Texteinstellungen ändern"]',
+    'button[title="Cliparts (Sticker) finden"]',
+  ];
+  const uploadInput = "input[type=file]";
   const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
     .reverse().find(image => image.alt.endsWith(` ${filename}.`));
@@ -125,20 +132,43 @@ window.dmSticker = (() => {
   }
 
   return {
+    async preflight() {
+      const { missing: stateMissing } = await inspectEditorState();
+      await openPhotosPanel();
+      const pointerMissing = missingPointerControls();
+      const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
+      return { method, stateMissing, pointerMissing };
+    },
+
     place(filename) {
       const photo = required(thumbnail(filename), filename);
       required(document.querySelector(frameControl), "Leere Fotofläche hinzufügen").click();
       photo.click();
     },
 
-    async placeSheet(filenames, { fast = true } = {}) {
+    async placeSheet(filenames, { method = "auto", fast = true } = {}) {
+      if (!["auto", "state", "pointer"].includes(method)) {
+        throw new Error("Choose method auto, state or pointer.");
+      }
+      checkBlankSheet(filenames);
+      let fallbackReason;
+      if (method !== "pointer") {
+        let editor;
+        try {
+          editor = await findEditorState();
+        } catch (error) {
+          if (method === "state") throw error;
+          fallbackReason = error.message;
+        }
+        if (editor) return placeWithState(editor, filenames);
+      }
+      const result = await this.placeSheetWithPointer(filenames, { fast });
+      return { ...result, method: "pointer", fallbackReason };
+    },
+
+    async placeSheetWithPointer(filenames, { fast = true } = {}) {
+      checkBlankSheet(filenames);
       const svg = required(page(), "product page");
-      if (svg.querySelector(".sg-cw-select-photo-itembox")) {
-        throw new Error("Open a blank project before placing a sheet.");
-      }
-      if (!filenames.length || new Set(filenames).size !== filenames.length) {
-        throw new Error("Supply distinct uploaded filenames for one sheet.");
-      }
       const timings = [];
       const started = performance.now();
       for (const [index, filename] of filenames.entries()) {
@@ -146,8 +176,7 @@ window.dmSticker = (() => {
         const frameStart = performance.now();
         try {
           if (!document.querySelector(frameControl)) {
-            required(document.querySelector('button[title="Fotofläche hinzufügen und Fotos finden"]'),
-              "Fotos").click();
+            required(document.querySelector(photosButton), "Fotos").click();
           }
           await waitFor(() => document.querySelector(frameControl), "Fotofläche");
           await waitFor(() => thumbnail(filename), filename);
@@ -284,4 +313,164 @@ window.dmSticker = (() => {
       };
     },
   };
+
+  function checkBlankSheet(filenames) {
+    if (required(page(), "product page").querySelector(".sg-cw-select-photo-itembox")) {
+      throw new Error("Open a blank project before placing a sheet.");
+    }
+    if (!filenames.length || new Set(filenames).size !== filenames.length) {
+      throw new Error("Supply distinct uploaded filenames for one sheet.");
+    }
+  }
+
+  function missingPointerControls() {
+    const controls = {
+      "product page": () => page(),
+      "bleed boundary": () => bleedBox(),
+      "Fotos button": () => document.querySelector(photosButton),
+      "photo upload input": () => document.querySelector(uploadInput),
+    };
+    return missingFrom(controls);
+  }
+
+  async function findEditorState() {
+    const { editor, missing } = await inspectEditorState();
+    if (missing.length) throw new Error(`dm's editor state has changed. Missing: ${missing.join(", ")}`);
+    return editor;
+  }
+
+  async function inspectEditorState() {
+    let objects;
+    try {
+      const host = required(document.querySelector("cw-design-area"), "design area");
+      const views = await captureAngularViews(host.__ngContext__);
+      objects = [...views.values()].filter(Array.isArray).flat()
+        .filter(value => value && typeof value === "object");
+    } catch (error) {
+      return { editor: null, missing: [error.message] };
+    }
+    const area = objects.find(value => value.designAreaService && value.printArea && value.productPageInfo);
+    const editor = {
+      zone: window.getAllAngularTestabilities?.()[0]?._ngZone,
+      photos: objects.find(value => value.fileHandleService?.getFileHandles)?.fileHandleService,
+      service: area?.designAreaService,
+      history: area?.designAreaService?.undoRedoService,
+      sheet: area?.printArea,
+      pageInfo: area?.productPageInfo,
+    };
+    const isFunction = value => typeof value === "function";
+    const missing = missingFrom({
+      "zone.run": () => isFunction(editor.zone.run),
+      "getFileHandles": () => isFunction(editor.photos.getFileHandles),
+      "addEmptyImageItem": () => isFunction(editor.service.addEmptyImageItem),
+      "changeFileHandleForImageItemBox": () => isFunction(editor.service.changeFileHandleForImageItemBox),
+      "pushStateToUndoStack": () => isFunction(editor.history.pushStateToUndoStack),
+      "sheet items": () => Array.isArray(editor.sheet._items),
+      "full-bleed size": () => editor.pageInfo.itemPlacementArea.dimension.width > 0,
+      "full-bleed center": () => Number.isFinite(editor.pageInfo.itemPlacementArea.center.x),
+    });
+    return { editor, missing };
+  }
+
+  function missingFrom(checks) {
+    return Object.keys(checks).filter(name => {
+      try {
+        return !checks[name]();
+      } catch {
+        return true;
+      }
+    });
+  }
+
+  // Production Angular keeps its view registry private and touches it only when a panel first opens.
+  // Catch the Map then, and keep it on the page because later openings no longer reveal it.
+  async function captureAngularViews(viewId) {
+    const known = window.dmStickerAngularViews;
+    if (Array.isArray(known?.get(viewId))) return known;
+    const { get, set } = Map.prototype;
+    let views;
+    const inspectMap = map => {
+      if (!views && Array.isArray(get.call(map, viewId))) views = map;
+    };
+    Map.prototype.get = function (key) { inspectMap(this); return get.call(this, key); };
+    Map.prototype.set = function (key, value) { inspectMap(this); return set.call(this, key, value); };
+    try {
+      for (const button of panelButtons) {
+        document.querySelector(button)?.click();
+        for (let attempt = 0; attempt < 20 && !views; attempt++) await pause(25);
+        if (views) break;
+      }
+    } finally {
+      Object.assign(Map.prototype, { get, set });
+    }
+    window.dmStickerAngularViews = views;
+    await openPhotosPanel();
+    return required(views, "Angular views");
+  }
+
+  async function openPhotosPanel() {
+    if (document.querySelector(uploadInput)) return;
+    document.querySelector(photosButton)?.click();
+    await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
+  }
+
+  async function placeWithState(editor, filenames) {
+    const started = performance.now();
+    const handles = await Promise.all(filenames.map(filename => waitFor(
+      () => editor.photos.getFileHandles().find(photo => photo.clientFileName === filename && photo.isUploaded()),
+      `${filename} upload`, 30000)));
+    const uploadedAt = performance.now();
+    const items = await editor.zone.run(async () => {
+      editor.history.pushStateToUndoStack(editor.sheet, "placeSheet");
+      const frames = handles.map(() => addFullBleedFrame(editor));
+      await Promise.all(frames.map((frame, index) => editor.service.changeFileHandleForImageItemBox(
+        editor.sheet, editor.pageInfo, handles[index], frame)));
+      frames.forEach(showWholePhoto);
+      return frames;
+    });
+    const placedAt = performance.now();
+    await waitFor(() => countCuts() >= filenames.length, "dm cut contours", 15000);
+    const artworks = sheetArtworks(page());
+    if (artworks.length !== items.length || !artworks.every(image => fitsBleed(bleedBox(), box(image)))) {
+      throw new Error("Placed artwork misses the bleed. Inspect the draft, then retry in a fresh project.");
+    }
+    const contours = countCuts();
+    return {
+      ...window.dmSticker.inspect(),
+      method: "state",
+      expectedContours: filenames.length,
+      contourCountMatches: contours === filenames.length,
+      uploadWaitMs: Math.round(uploadedAt - started),
+      placeMs: Math.round(placedAt - uploadedAt),
+      contourWaitMs: Math.round(performance.now() - placedAt),
+      elapsedMs: Math.round(performance.now() - started),
+    };
+  }
+
+  function addFullBleedFrame({ service, sheet, pageInfo }) {
+    const existing = new Set(sheet._items);
+    service.addEmptyImageItem(sheet, pageInfo, true);
+    const frame = required(sheet._items.find(item => item.type === "IMAGE" && !existing.has(item)), "new frame");
+    const { center, dimension } = pageInfo.itemPlacementArea;
+    frame.center = new center.constructor(center.x, center.y);
+    frame.dimension = new dimension.constructor(dimension.width, dimension.height);
+    return frame;
+  }
+
+  function showWholePhoto(frame) {
+    const photo = frame.fileHandle.dimension;
+    const ratio = (frame.width / frame.height) / (photo.width / photo.height);
+    const width = Math.min(1, ratio);
+    const height = Math.min(1, 1 / ratio);
+    const cropping = frame.cropping;
+    const { croppingDimension, croppingOffset } = cropping;
+    cropping.croppingDimension = new croppingDimension.constructor(width, height);
+    cropping.croppingOffset = new croppingOffset.constructor((1 - width) / 2, (1 - height) / 2);
+    frame.cropping = cropping;
+    frame.onChange.next();
+  }
+
+  function countCuts() {
+    return window.dmSticker.inspect().contours;
+  }
 })();
