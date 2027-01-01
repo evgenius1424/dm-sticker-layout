@@ -28,6 +28,7 @@ const service = {
     },
   },
 };
+if (scenario.editorChanged) delete service.addEmptyImageItem;
 if (scenario.cannotRestore) delete service.smitService.restoreBackgroundOfImage;
 
 const view = [
@@ -62,6 +63,10 @@ global.OffscreenCanvas = class {
 };
 
 eval(readFileSync(editorPath, "utf8"));
+window.dmSticker.placeSheetWithPointer = async () => {
+  shown = processed;
+  return {};
+};
 window.dmSticker.placeSheet(["a.png"], scenario.options)
   .then(result => report({ ...result, shown: shown._id, cuts }))
   .catch(error => report({ error: error.message, placed: sheet._items.length }));

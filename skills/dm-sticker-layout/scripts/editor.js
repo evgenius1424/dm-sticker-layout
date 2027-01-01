@@ -8,6 +8,7 @@ window.dmSticker = (() => {
   const SOLID_BACKGROUND_SHARE = 0.99;
   const CUT_UPDATE_TIMEOUT_MS = 8000;
   const STABLE_CUT_CHECKS = 4;
+  const WITHOUT_REPAIR = "Warn the user that dm may damage the stickers. If they accept, pass artwork cutout.";
 
   const page = () => document.querySelector("svg.product-svg");
 
@@ -166,7 +167,7 @@ window.dmSticker = (() => {
         throw new Error("Choose artwork auto, cutout or original.");
       }
       if (artwork === "original" && method === "pointer") {
-        throw new Error("The pointer method cannot keep the original artwork. Pass artwork cutout to place without repair.");
+        throw new Error(`The pointer method cannot keep the original artwork. ${WITHOUT_REPAIR}`);
       }
       if (!Array.isArray(allowRectangles) || allowRectangles.some(filename => !filenames.includes(filename))) {
         throw new Error("Pass allowRectangles as a list of filenames from this sheet.");
@@ -178,7 +179,8 @@ window.dmSticker = (() => {
         try {
           editor = await findEditorState();
         } catch (error) {
-          if (method === "state" || artwork === "original") throw error;
+          if (artwork === "original") throw new Error(`${error.message}. Nothing was placed. ${WITHOUT_REPAIR}`);
+          if (method === "state") throw error;
           fallbackReason = error.message;
         }
         if (editor) return placeWithState(editor, filenames, artwork, allowRectangles);
@@ -499,7 +501,7 @@ window.dmSticker = (() => {
   async function placeWithState(editor, filenames, artwork, allowRectangles) {
     const cutouts = editor.service.smitService;
     if (artwork === "original" && typeof cutouts?.restoreBackgroundOfImage !== "function") {
-      throw new Error("dm's editor no longer offers the original artwork. Nothing was placed.");
+      throw new Error(`dm's editor no longer offers the original artwork. Nothing was placed. ${WITHOUT_REPAIR}`);
     }
     const started = performance.now();
     const handles = await Promise.all(filenames.map(filename => waitFor(

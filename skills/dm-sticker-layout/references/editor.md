@@ -31,7 +31,7 @@ dm removes the background of every placed photo and often deletes words, thin li
 
 Use this only after the user accepted the risk.
 
-1. If the script runs, call `dmSticker.placeSheet(filenames, { artwork: "cutout" })`. Otherwise use [accessibility placement](#accessibility-placement).
+1. If the preflight returned `state` or `pointer` as `method`, call `dmSticker.placeSheet(filenames, { artwork: "cutout" })`. It uses the direct route and falls back to dragging the frames. If the preflight returned `accessibility`, the script cannot run, or dragging fails, use [accessibility placement](#accessibility-placement) in a blank project.
 2. Compare every motif with its upload in **Vorschau**, letter by letter, and list everything dm removed or added.
 3. Add the sheet to the basket only when the user asked for an order and accepts the listed damage.
 
@@ -98,7 +98,8 @@ dm replaces every placed photo with its own cutout, which can delete lettering, 
 | `not-checked` | The images could not be compared. The pointer and accessibility routes never compare them. | Compare every letter and detail with the upload in **Vorschau**. |
 
 - Do not add the sheet to the basket while `artworkVerified` is `false`, unless you compared every affected motif in **Vorschau** yourself and the user accepted any damage you found.
-- If the helper throws because dm no longer offers the original or kept its cutout, do not use that draft. Continue with the recovery steps below.
+- If the helper throws because it cannot keep the original, nothing was placed. Give the user the same [choice](#browser-access) as after a failed preflight, including to continue without repair.
+- If it throws because dm kept its cutout, do not use that draft. Continue with the recovery steps below.
 - Keep the default for files that passed the artwork check. `{ artwork: "auto" }` keeps dm's cutout where it matches the upload, which helps to test whether dm improved. `{ artwork: "cutout" }` always keeps it. Never use either to get rid of a leftover background.
 - A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering far from its motif can get its own contour.
 

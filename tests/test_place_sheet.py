@@ -49,12 +49,22 @@ class PlaceSheetTest(unittest.TestCase):
                 self.assertEqual(result["shown"], "cutout")
 
     def test_nothing_is_placed_when_the_upload_cannot_be_kept(self):
-        for scenario in ({"cannotRestore": True}, {"options": {"method": "pointer"}},
+        for scenario in ({"cannotRestore": True}, {"editorChanged": True}, {"options": {"method": "pointer"}},
                          {"options": {"allowRectangles": ["other.png"]}}):
             with self.subTest(scenario):
                 result = place(**scenario)
                 self.assertIn("error", result)
                 self.assertEqual(result["placed"], 0)
+
+    def test_accepted_risk_still_places_the_sheet(self):
+        for scenario, method, status in (({"cannotRestore": True}, "state", "damaged"),
+                                         ({"editorChanged": True}, "pointer", "not-checked")):
+            with self.subTest(method):
+                result = place(damaged=True, options={"artwork": "cutout"}, **scenario)
+                self.assertEqual(result["method"], method)
+                self.assertEqual(result["artworkChecks"][0]["status"], status)
+                self.assertFalse(result["artworkVerified"])
+                self.assertEqual(result["shown"], "cutout")
 
     def assert_upload_kept(self, result, status):
         self.assertEqual(result["artworkChecks"][0]["status"], status)
