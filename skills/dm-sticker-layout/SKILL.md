@@ -1,15 +1,61 @@
 ---
 name: dm-sticker-layout
-description: Pack PNGs into dm Foto Express Freiform sticker sheets, and prepare a verified basket for kiosk self-printing.
+description: Cleans PNG or WebP sticker artwork, packs it onto dm Foto Express Freiform sheets at a chosen print size, places every motif in dm's web editor and prepares a verified basket for self-printing at a dm store kiosk. Use when the user wants to print custom or die-cut stickers at dm (dm Foto, dm-drogerie markt, CEWE editor, Freiform Sticker, Sticker Express-Abholung, Fotostation), fit many sticker images onto as few sheets as possible, remove stray pixels or gray fringe before printing stickers, or fix dm cut contours that clip, merge or drop artwork, even if they only say "print my stickers" in a German or dm context. Not for photo prints, photobooks, chat sticker packs or other print shops.
 license: MIT
+compatibility: Requires Python 3.9+ with numpy, scipy and Pillow (uv recommended), plus local file access. Uploading and basket preparation also need internet access and browser automation with JavaScript evaluation.
 ---
 
 # dm Foto Express Freiform sticker sheets
 
 Use **Freiform Sticker Express-Abholung** for every dm order made with this skill. “dm print,” “pickup,” and “order” all mean self-printing at the dm photo station using the QR code. If Express Freiform is unavailable at the requested branch, stop and report it. Regular lab pickup with a delivery date cannot provide an Express QR code.
 
+## Choose the scope
+
+Do only the steps the user asked for.
+
+| Request | Steps | Read first |
+| --- | --- | --- |
+| Check or clean artwork | 1, 5 | [artwork.md](references/artwork.md) |
+| Fit stickers onto sheets | 1, 2, 5 | [setup.md](references/setup.md) |
+| Place sheets in dm, or repair a bad dm preview | 1, 2, 3, 5 | [editor.md](references/editor.md) |
+| Prepare an order, or ask about pickup | 1 to 5, or answer the question | [ordering.md](references/ordering.md) |
+
+## Workflow
+
+Copy this checklist and track it for multi-step jobs:
+
+```
+- [ ] 1. Artwork cleaned and every upload PNG passes preflight
+- [ ] 2. Sheets packed, previews inspected, unplaced list empty
+- [ ] 3. Motifs placed and dm's Vorschau verified for every sheet
+- [ ] 4. Basket, store and Express fulfillment verified, handed to the user
+- [ ] 5. Result reported
+```
+
 1. **Pass the artwork check before uploading.** Follow [artwork cleanup](references/artwork.md) for every source, clean working copies with `--mode dm-ready`, and run exact-file preflight on every upload PNG. Inspect faint disconnected pixels, transparent RGB and visible edges. Flag affected filenames and defects to the user as soon as they are found, explain the proposed fixes, then recheck the rendered files. Confirm the artwork also passes in dm’s print preview before adding the batch to the basket. Stop the order if a visible artifact remains or any sheet is unverified.
 2. **Select the product and pack.** Use a 50 mm short side for the cleaned visible artwork unless the user specifies otherwise. Follow [packing and rendering](references/setup.md#pack-and-render) for the chosen sheet geometry. Preserve proportions and inspect every preview and the unplaced list. For enlargement, compare candidate sizes against the last clean proof and check the closest cut-line and trim clearances. If the requested size and sheet count cannot accommodate every design, ask which constraint to change.
 3. **Place and verify.** When the user asks for N dm sheets, prepare and verify those Express projects in the shared browser. Use the [batch placement workflow](references/editor.md) for all motifs on each sheet. For each sheet verify complete artwork, clean edges and separate magenta contours inside trim. If dm drops lettering, scenery or fine details, or adds fringe or extra contours, follow [cutout recovery](references/editor.md#recover-artwork-changed-by-dm) before ordering. Repack at the requested size if spacing resolves merged contours. Do not order a partial batch unless authorized.
 4. **Prepare checkout and hand off.** Follow [Express checkout](references/ordering.md) to verify the basket, selected store and Express fulfillment. Stop before any binding action and hand control to the user to complete checkout directly with dm. The user accesses pickup codes privately in dm’s confirmation or email. Keep confirmation screens and pickup codes outside agent inspection, captures, files and chat.
 5. **Report.** Give size, sheet count, unplaced filenames, artwork output links and the last verified pre-purchase dm screen. Identify any blocked step or placement issue.
+
+## Scripts
+
+Run these rather than reimplementing them. Each supports `--help`. `SKILL_DIR` is the directory containing this file. Run the last command on each `*-layers` folder. Without `uv`, use the [virtual environment setup](references/setup.md#pack-and-render).
+
+```sh
+uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL_DIR/scripts/clean_stickers.py INPUT --output CLEANED --mode dm-ready
+uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL_DIR/scripts/nest.py CLEANED --sheet 152.125x100.987 --out SHEETS
+uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL_DIR/scripts/compose.py SHEETS/manifest.json --bleed 2 --layers
+uv run --no-project --with-requirements SKILL_DIR/scripts/requirements.txt SKILL_DIR/scripts/clean_stickers.py LAYERS --output PREFLIGHT --mode preflight --fail-on-findings
+```
+
+- A job that fits on one sheet writes `layout.json` instead of `manifest.json`. Pass that file to `compose.py`.
+- `scripts/editor.js` is evaluated inside dm’s editor page. See [editor.md](references/editor.md#batch-placement).
+
+## Gotchas
+
+- `nest.py` and `compose.py` default to the lab product (126 × 170 mm, 3 mm bleed). Always pass the Express `--sheet` and `--bleed` values shown above.
+- `nest.py` exits with status 0 even when artwork did not fit. Read `unplaced` in the JSON output.
+- `scripts/align_dm.py` opens the lab-pickup product. Do not use it for Express orders.
+- A matching contour count does not prove the artwork survived. dm’s background removal can drop lettering or scenery inside a correct outline, so compare each motif in **Vorschau** with its upload.
+- The cleaner refuses to reuse existing results. Use a fresh output directory for each run.

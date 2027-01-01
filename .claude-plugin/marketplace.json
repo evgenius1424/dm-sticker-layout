@@ -1,0 +1,15 @@
+{
+  "name": "dm-stickers",
+  "description": "Print custom stickers at dm Foto with an AI assistant.",
+  "owner": {
+    "name": "Evgenii Glinskii",
+    "url": "https://github.com/evgenius1424"
+  },
+  "plugins": [
+    {
+      "name": "dm-sticker-layout",
+      "source": "./",
+      "description": "Clean sticker artwork, pack it onto dm Foto Express Freiform sheets and prepare a verified basket for kiosk printing."
+    }
+  ]
+}

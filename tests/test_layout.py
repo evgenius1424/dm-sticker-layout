@@ -118,6 +118,15 @@ class LayoutTest(unittest.TestCase):
         self.command("clean_stickers.py", self.out / "page-layers", "--output", self.root / "preflight",
                      "--mode", "preflight", "--fail-on-findings")
 
+    def test_enlarged_layers_have_no_resampling_haze(self):
+        samples = SCRIPTS.parent / "evals" / "files"
+        cleaned, sheets = self.root / "cleaned", self.root / "sheets"
+        self.command("clean_stickers.py", samples / "wave-gray-rim.png", "--output", cleaned, "--mode", "dm-ready")
+        self.command("nest.py", cleaned, "--sheet", "152.125x100.987", "--out", sheets)
+        self.command("compose.py", sheets / "layout.json", "--bleed", 2, "--layers")
+        self.command("clean_stickers.py", sheets / "page-layers", "--output", self.root / "preflight",
+                     "--mode", "preflight", "--fail-on-findings")
+
     def test_mixed_measured_mode_uses_recorded_sizes_and_angles(self):
         names = sorted(self.art.glob("*.png"))
         sizes = self.root / "sizes.json"

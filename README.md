@@ -6,7 +6,7 @@ Clean your artwork, fit it onto sticker sheets, let the assistant upload and ali
 
 Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](skills/dm-sticker-layout/LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](#requirements)
 [![Agent skill](https://img.shields.io/badge/Agent_Skill-dm--sticker--layout-6E56CF.svg)](skills/dm-sticker-layout/SKILL.md)
 
@@ -41,6 +41,14 @@ Your assistant can take care of the repetitive work. Review the basket and compl
 
 ### 1. Install the agent skill
 
+In **Claude Code**, install it as a plugin:
+
+```text
+/plugin install dm-sticker-layout --marketplace evgenius1424/dm-sticker-layout
+```
+
+For other assistants that support [Agent Skills](https://agentskills.io), use the skills installer:
+
 ```sh
 npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit
 ```
@@ -63,8 +71,8 @@ The default sticker size is **50 mm on the short side**. You can specify a diffe
 
 ### Requirements
 
-- Node.js 22.20+ for the skill installer.
-- Python 3.9+ for the image cleanup, packing and rendering scripts.
+- Python 3.9+ for the image cleanup, packing and rendering scripts. With [uv](https://docs.astral.sh/uv/) installed, their dependencies are set up automatically.
+- Node.js 22.20+ if you use the `npx skills` installer.
 - A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation).
 - Internet access for installation, uploads and checkout. Express Freiform must be available at your selected dm store.
 
@@ -132,9 +140,20 @@ Use `python clean_stickers.py --help` for adjustable thresholds. Always inspect 
 - [dm Foto editor automation and recovery](skills/dm-sticker-layout/references/editor.md)
 - [Express checkout and pickup](skills/dm-sticker-layout/references/ordering.md)
 
+## Development
+
+Run the tests and the skill format check from the repository root:
+
+```sh
+uv run --no-project --with-requirements skills/dm-sticker-layout/scripts/requirements.txt python -m unittest discover -s tests
+uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/dm-sticker-layout
+```
+
+[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
+
 ## License & affiliation
 
-Released under the [MIT License](skills/dm-sticker-layout/LICENSE).
+Released under the [MIT License](LICENSE).
 
 An independent, open-source project for makers, sticker collectors, artists and anyone who wants to **print custom stickers at dm** without manually assembling sticker sheets. It is not affiliated with or endorsed by dm or CEWE.
 
