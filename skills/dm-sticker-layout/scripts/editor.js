@@ -4,7 +4,7 @@ window.dmSticker = (() => {
   const CLEAR_ALPHA = 16;
   const WHITE_MIN = 215;
   const COLOR_TOLERANCE = 40;
-  const MAX_CHANGED_SHARE = 0.002;
+  const PIXEL_TOLERANCE = 16;
   const SOLID_BACKGROUND_SHARE = 0.99;
 
   const page = () => document.querySelector("svg.product-svg");
@@ -140,11 +140,12 @@ window.dmSticker = (() => {
 
   return {
     async preflight() {
-      const { missing: stateMissing } = await inspectEditorState();
+      const { editor, missing: stateMissing } = await inspectEditorState();
       await openPhotosPanel();
       const pointerMissing = missingPointerControls();
       const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
-      return { method, stateMissing, pointerMissing };
+      const canRestoreArtwork = typeof editor?.service?.smitService?.restoreBackgroundOfImage === "function";
+      return { method, stateMissing, pointerMissing, canRestoreArtwork };
     },
 
     place(filename) {
@@ -195,6 +196,7 @@ window.dmSticker = (() => {
       let lostArt = 0;
       let lostBorder = 0;
       let added = 0;
+      let changedPixels = 0;
       let left = upload.width;
       let right = -1;
       let top = upload.height;
@@ -202,6 +204,10 @@ window.dmSticker = (() => {
       for (let start = 0; start < pixels * 4; start += 4) {
         const before = upload.data.subarray(start, start + 4);
         const after = placed.data.subarray(start, start + 4);
+        const colorDelta = maxColorDelta(before, after);
+        if (Math.abs(before[3] - after[3]) >= PIXEL_TOLERANCE || colorDelta >= PIXEL_TOLERANCE) {
+          changedPixels++;
+        }
         if (before[3] <= OPAQUE_ALPHA) {
           if (before[3] <= CLEAR_ALPHA && after[3] > OPAQUE_ALPHA) added++;
           continue;
@@ -216,15 +222,14 @@ window.dmSticker = (() => {
         bottom = Math.max(bottom, y);
         if (Math.min(before[0], before[1], before[2]) < WHITE_MIN) {
           art++;
-          if ([0, 1, 2].some(channel => Math.abs(onWhite(before, channel) - onWhite(after, channel)) > COLOR_TOLERANCE)) {
+          if (colorDelta > COLOR_TOLERANCE) {
             lostArt++;
           }
         } else if (after[3] <= OPAQUE_ALPHA) {
           lostBorder++;
         }
       }
-      const limit = visible * MAX_CHANGED_SHARE;
-      const damaged = lostArt > limit || lostBorder > limit || added > limit;
+      const damaged = changedPixels > 0;
       const fills = area => visible > 0 && visible >= area * SOLID_BACKGROUND_SHARE;
       return {
         solidBackground: fills(pixels) || (damaged && fills((right - left + 1) * (bottom - top + 1))),
@@ -232,6 +237,7 @@ window.dmSticker = (() => {
         lostArtworkPercent: percent(lostArt, art),
         lostBorderPercent: percent(lostBorder, visible - art),
         addedPixels: added,
+        changedPixels,
       };
     },
 
@@ -600,6 +606,14 @@ window.dmSticker = (() => {
 
   function cutShapes() {
     return [...page().querySelectorAll('path[stroke="#FF00FF" i]')].map(path => path.getAttribute("d")).join("|");
+  }
+
+  function maxColorDelta(before, after) {
+    let maximum = 0;
+    for (let channel = 0; channel < 3; channel++) {
+      maximum = Math.max(maximum, Math.abs(onWhite(before, channel) - onWhite(after, channel)));
+    }
+    return maximum;
   }
 
   function onWhite(pixel, channel) {

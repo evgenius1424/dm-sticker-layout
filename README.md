@@ -83,7 +83,7 @@ Check the basket, pay at dm, and use the code from dm's confirmation at the phot
 
 - Python 3.9+ for the image cleanup, packing and rendering scripts. With [uv](https://docs.astral.sh/uv/) installed, their dependencies are set up automatically.
 - Node.js 22.20+ if you use the `npx skills` installer.
-- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation).
+- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation). Repairing stickers that dm's background removal damages also needs permission to run scripts on dm's page.
 - Internet access for installation, uploads and checkout. Express Freiform must be available at your selected dm store.
 
 ## How it works

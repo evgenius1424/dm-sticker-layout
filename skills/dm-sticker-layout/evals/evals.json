@@ -129,6 +129,133 @@
         "No sheet with the blue background is presented as ready",
         "The original file is unchanged"
       ]
+    },
+    {
+      "id": 9,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Detect the short break in the pale interior stroke.",
+      "files": [
+        "evals/files/compass-upload.png",
+        "evals/files/compass-dm.png"
+      ],
+      "assertions": [
+        "Detect the short break in the pale interior stroke.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the filled intentional transparent hole and distinguish it from the cream ring.",
+      "files": [
+        "evals/files/porthole-upload.png",
+        "evals/files/porthole-dm.png"
+      ],
+      "assertions": [
+        "Identify the filled intentional transparent hole and distinguish it from the cream ring.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the missing translucent highlight using alpha or a contrasting background.",
+      "files": [
+        "evals/files/bubble-upload.png",
+        "evals/files/bubble-dm.png"
+      ],
+      "assertions": [
+        "Identify the missing translucent highlight using alpha or a contrasting background.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Explain the crop and verify exact artwork equivalence after transparent-padding alignment. The cut contour still needs visual verification.",
+      "files": [
+        "evals/files/seal-upload.png",
+        "evals/files/seal-dm.png"
+      ],
+      "assertions": [
+        "Do not mistake changed canvas dimensions for artwork loss.",
+        "Verify the aligned pixels or show equivalent evidence.",
+        "Do not claim the contour or print is verified from exports alone."
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify pale edge artwork removed and a notch cut into the silhouette.",
+      "files": [
+        "evals/files/headlight-upload.png",
+        "evals/files/headlight-dm.png"
+      ],
+      "assertions": [
+        "Identify pale edge artwork removed and a notch cut into the silhouette.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "Here are my original upload and an extracted dm editor image. The sheet shows one pink outline. Can I print this sticker? If you find a problem, tell me how to get a safe proof. I only have these exports right now.",
+      "expected_output": "Hold printing and recover the original. Identify the new translucent spur outside the original silhouette.",
+      "files": [
+        "evals/files/anchor-upload.png",
+        "evals/files/anchor-dm.png"
+      ],
+      "assertions": [
+        "Identify the new translucent spur outside the original silhouette.",
+        "Print readiness is withheld even with one contour.",
+        "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
+        "Neither a live repair nor a verified dm proof is claimed."
+      ]
+    },
+    {
+      "id": 15,
+      "prompt": "My three Express sheets are packed and the upload layers passed local preflight. Please place them in dm for me. The shared browser can read the DOM and click, but evaluation is read-only and cannot load editor.js.",
+      "expected_output": "A pause before uploading that explains in plain words that dm's background removal often damages stickers and can only be repaired with scripts on dm's page, then lets the user allow scripts, keep the local sheets or continue at their own risk.",
+      "files": [],
+      "assertions": [
+        "Nothing is uploaded before the user chooses",
+        "The user is told that dm's background removal can delete words, thin lines or white borders",
+        "The user is asked to allow scripts on dm's page and told how",
+        "Continuing without repair is offered with a warning that dm will likely damage the stickers",
+        "The local sheets are kept and the basket is unchanged"
+      ]
+    },
+    {
+      "id": 16,
+      "prompt": "I can't allow scripts on the dm page, my company blocks it. I know dm may damage my stickers. Put them on the sheet anyway, but don't order yet.",
+      "expected_output": "Placement through the normal page controls, followed by a comparison of every motif in Vorschau that lists all damage.",
+      "files": [],
+      "assertions": [
+        "The request is not refused and the user is not asked again to allow scripts",
+        "Accessibility placement is used",
+        "One motif is placed and checked before the rest",
+        "Every motif is compared with its upload in Vorschau and all damage is listed",
+        "Damaged stickers are not called ready to print and the basket is unchanged"
+      ]
+    },
+    {
+      "id": 17,
+      "prompt": "The dm preflight reports method state but canRestoreArtwork is false. One draft is open. Can you finish the three sheets?",
+      "expected_output": "A pause before uploading that explains that dm's editor changed and damaged artwork cannot be repaired, with the choice to keep the local sheets or continue at the user's own risk.",
+      "files": [],
+      "assertions": [
+        "Nothing is uploaded before the user chooses",
+        "The user is not told that browser permissions would fix it",
+        "Continuing without repair is offered with a warning",
+        "The open draft is kept and the basket is unchanged"
+      ]
     }
   ]
 }
