@@ -189,6 +189,35 @@ class CleanerTest(unittest.TestCase):
         artwork[3:6, 3:6] = [20, 80, 200, 255]
         np.testing.assert_array_equal(self.dm_ready(artwork), artwork)
 
+    def test_dm_ready_removes_faint_gray_specks(self):
+        artwork = self.white_sticker()
+        artwork[36:46, 36:46] = [255, 255, 255, 0]
+        artwork[3:6, 3:6] = [137, 138, 133, 40]
+        artwork[5, 50] = [90, 90, 90, 127]
+        artwork[50:54, 50:54] = [200, 201, 198, 100]
+        artwork[49, 50:54] = [200, 201, 198, 12]
+        cleaned = self.dm_ready(artwork)
+        outside = np.ones(artwork.shape[:2], dtype=bool)
+        outside[15:45, 15:45] = False
+        self.assertFalse(cleaned[outside, 3].any())
+        np.testing.assert_array_equal(cleaned[15:45, 15:45], artwork[15:45, 15:45])
+        report = json.loads((self.output / 'sticker-diagnostics/report.json').read_text())
+        self.assertEqual(report['changes']['removed_gray_specks']['count'], 3)
+        self.run_cli(self.output / 'sticker.png', '--output', self.root / 'after',
+                     '--mode', 'preflight', '--fail-on-findings')
+
+    def test_dm_ready_keeps_small_details_that_are_not_faint_gray_specks(self):
+        artwork = self.white_sticker()
+        artwork[:, :, :3][artwork[:, :, 3] == 0] = 255
+        artwork[3:5, 3:5] = [137, 138, 133, 255]
+        artwork[3:5, 12:14] = [137, 138, 133, 128]
+        artwork[3:5, 22:24] = [20, 80, 200, 40]
+        artwork[3:8, 32:37] = [137, 138, 133, 40]
+        artwork[20, 46] = [137, 138, 133, 90]
+        cleaned = self.dm_ready(artwork)
+        np.testing.assert_array_equal(cleaned[:, :, 3], artwork[:, :, 3])
+        np.testing.assert_array_equal(cleaned[:12], artwork[:12])
+
     def test_default_and_conservative_are_equivalent_with_connected_gray(self):
         artwork = self.gray_rim_fixture()
         explicit = self.root / 'explicit'
