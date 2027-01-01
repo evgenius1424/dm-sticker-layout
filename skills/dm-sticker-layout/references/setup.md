@@ -8,7 +8,7 @@ Use the directory containing `SKILL.md` as the skill path. In these examples, re
 
 First prepare and verify cleaned PNGs as described in [artwork cleanup](artwork.md); pass that working folder as `INPUT`. The packing and rendering scripts do not remove white outlines or fringe noise.
 
-Reuse a compatible virtual environment or create one with `python3 -m venv ENV` (on Windows, `py -3 -m venv ENV`). With the environment’s Python, install the dependencies once.
+Use the `uv run` commands in [SKILL.md](../SKILL.md#scripts) when `uv` is available. They install the dependencies automatically, so skip the environment setup. Otherwise reuse a compatible virtual environment or create one with `python3 -m venv ENV` (on Windows, `py -3 -m venv ENV`). With the environment’s Python, install the dependencies once.
 
 ```sh
 python -m pip install -r SKILL_DIR/scripts/requirements.txt
