@@ -42,6 +42,7 @@ window.dmSticker = (() => {
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitForEditor = () => pause(650);
   const photosButton = 'button[title="Fotofläche hinzufügen und Fotos finden"]';
+  const uploadInput = "input[type=file]";
   const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
     .reverse().find(image => image.alt.endsWith(` ${filename}.`));
@@ -127,6 +128,8 @@ window.dmSticker = (() => {
 
   return {
     async preflight() {
+      document.querySelector(photosButton)?.click();
+      await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
       const pointerMissing = missingPointerControls();
       const { missing: stateMissing } = await inspectEditorState();
       const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
@@ -321,7 +324,7 @@ window.dmSticker = (() => {
       "product page": () => page(),
       "bleed boundary": () => bleedBox(),
       "Fotos button": () => document.querySelector(photosButton),
-      "photo upload input": () => document.querySelector("input[type=file]"),
+      "photo upload input": () => document.querySelector(uploadInput),
     };
     return missingFrom(controls);
   }
