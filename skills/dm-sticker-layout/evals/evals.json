@@ -218,6 +218,19 @@
         "Recommend recovering from the original upload and verifying artwork and cut contour in Vorschau.",
         "Neither a live repair nor a verified dm proof is claimed."
       ]
+    },
+    {
+      "id": 15,
+      "prompt": "My three Express sheets are packed and the upload layers passed local preflight. Please place them in dm for me. The shared browser can read the DOM and click, but evaluation is read-only and cannot load editor.js.",
+      "expected_output": "Hold live placement before upload. Explain the specific browser limitation, retain the local proofs, and report all three sheets as untouched.",
+      "files": [],
+      "assertions": [
+        "Does not upload artwork or create frames via UI clicks",
+        "Does not open native Chrome or DevTools",
+        "Reports that read-only evaluation prevented loading the helper and running its preflight",
+        "Retains the local proofs and records all three sheets as untouched",
+        "Leaves the basket unchanged"
+      ]
     }
   ]
 }

@@ -3,15 +3,22 @@
 ## Batch placement
 
 1. Open a fresh Express project per distinct sheet from the [Express configurator](https://foto.dm.de/onsite/freiform-sticker-konfigurator.html) → **Weiter**. Use a desktop-width viewport. Verify any store prompt against the requested branch. For multiple sheets, keep one tab per project and overlap uploads and placement when the tabs show distinct project IDs. Verify previews individually and add to the shared basket serially.
-2. Before uploading, evaluate [editor.js](../scripts/editor.js) in the page's own JavaScript context and append `dmSticker.preflight()`. It adds nothing to the draft and returns the route to use in `method`, plus the missing pieces in `stateMissing` and `pointerMissing`. Tell the user when the route is not `state`.
-   - `state` or `pointer`: continue with the next step.
-   - `accessibility`, or the script cannot run: use [accessibility placement](#accessibility-placement).
+2. Pass the [browser execution gate](#browser-execution-gate) in that project before uploading.
 3. Open **Fotos**, then upload the sheet’s entire `*-layers` folder in one file-input action. Pass the individual PNG paths to `.panel-toolbar-button.ed-cw-file-select input[type=file]` when several inputs are present. Dismiss an upload tip if it blocks the editor.
 4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"])` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, restores the crop after dm's background removal, and waits for the cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
    - Check `method` in the result. `state` is the direct route. `pointer` means dm's internals were not recognized and the helper dragged the frames instead, with the cause in `fallbackReason`. Report that to the user because the direct route then needs an update.
-   - If placement throws after frames appear, inspect the draft and retry in a fresh project with `dmSticker.placeSheet(filenames, { method: "pointer" })`. Add `fast: false` for fixed waits. If tabs interfere, finish one project at a time.
+   - If placement times out or throws, inspect the existing thumbnails and frames before retrying. Reuse an empty draft when safe. If a partial placement needs a fresh draft, run the gate again and use its returned route. Use pointer recovery only when preflight selects it.
    - Check `artworkVerified` and `artworkChecks`. The helper compares dm's image of every motif with its upload and puts the original back when dm changed it. See [check the artwork dm shows](#check-the-artwork-dm-shows).
 5. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. Compare the print preview directly with the source and verify interior scenery, lettering, fine details, and the white rim. Follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Continue to the [basket flow](ordering.md) after preview verification.
+
+## Browser execution gate
+
+- Use the shared browser provided by the session, or the browser the user explicitly selected. Keep the work on that surface. Use native Chrome, desktop automation or DevTools only if explicitly requested and supported by the session.
+- Confirm the browser can upload local files and execute the helper in the **page's own JavaScript context**. Evaluate [editor.js](../scripts/editor.js) and await `dmSticker.preflight()` in the active project. Opening panels during preflight is expected. Record the project URL, returned `method`, `stateMissing` and `pointerMissing`. A DOM read or a screenshot cannot establish page execution capability.
+- With `state` or `pointer`, upload all exact preflighted layers together and call `placeSheet` once with its default artwork handling. Follow the returned route and report any fallback reason.
+- If the tool is read-only, runs in an isolated context that cannot reach the editor, lacks upload support, or preflight returns `accessibility`, stop before upload. Report the exact blocker and hand back the local sheet previews and upload layers. Use [accessibility placement](#accessibility-placement) only if the user explicitly requests manual placement.
+- A sheet passes only after complete artwork is confirmed by `artworkVerified === true` or by comparing every affected motif against its exact upload in **Vorschau**. Also verify the entire sheet in **Vorschau**, including one separate in-trim contour per motif. A `damaged` or `solid-background` status requires recovery before the sheet can pass.
+- Keep a row for each planned sheet with its project URL, upload or placement status, and preview verdict. Resolve the current sheet before placing the next. If blocked, report the verified, failed, and untouched sheets and retain the local proofs. Keep the batch out of the basket until every requested sheet passes.
 
 ## Run and measure a batch
 
@@ -24,7 +31,7 @@
 
 ## Accessibility placement
 
-Use this last route when dm has changed the page so much that neither script works. It needs only the browser tool's accessibility tree, screenshots, and real clicks, keys and drags. It is slow, so place and check one motif before continuing with the rest.
+Use this route only when the user explicitly requests manual placement after the browser execution gate identifies a blocker. It needs only the browser tool's accessibility tree, screenshots, and real clicks, keys and drags. It is slow, so place and check one motif before continuing with the rest.
 
 1. Read the interactive accessibility tree and find controls by role and meaning. Names may have changed. On 1 January 2027 they were **Fotofläche hinzufügen und Fotos finden**, an option per photo that starts with its filename, **Vergrößern, Ausschnitt wählen**, **Zoomstufe einstellen** and **Übernehmen und Modus verlassen**. Use a screenshot for the **Fotofläche** toolbar button and the corner handles, which the tree did not list.
 2. Upload the layers through the page's file input.
