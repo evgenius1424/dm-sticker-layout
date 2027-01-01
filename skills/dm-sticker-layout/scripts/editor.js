@@ -146,9 +146,15 @@ window.dmSticker = (() => {
       photo.click();
     },
 
-    async placeSheet(filenames, { method = "auto", fast = true } = {}) {
+    async placeSheet(filenames, { method = "auto", artwork = "cutout", fast = true } = {}) {
       if (!["auto", "state", "pointer"].includes(method)) {
         throw new Error("Choose method auto, state or pointer.");
+      }
+      if (!["cutout", "original"].includes(artwork)) {
+        throw new Error("Choose artwork cutout or original.");
+      }
+      if (artwork === "original" && method === "pointer") {
+        throw new Error("Original artwork needs the state method.");
       }
       checkBlankSheet(filenames);
       let fallbackReason;
@@ -157,10 +163,10 @@ window.dmSticker = (() => {
         try {
           editor = await findEditorState();
         } catch (error) {
-          if (method === "state") throw error;
+          if (method === "state" || artwork === "original") throw error;
           fallbackReason = error.message;
         }
-        if (editor) return placeWithState(editor, filenames);
+        if (editor) return placeWithState(editor, filenames, artwork);
       }
       const result = await this.placeSheetWithPointer(filenames, { fast });
       return { ...result, method: "pointer", fallbackReason };
@@ -414,7 +420,11 @@ window.dmSticker = (() => {
     await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
   }
 
-  async function placeWithState(editor, filenames) {
+  async function placeWithState(editor, filenames, artwork) {
+    const cutouts = editor.service.smitService;
+    if (artwork === "original" && typeof cutouts?.restoreBackgroundOfImage !== "function") {
+      throw new Error("dm's editor no longer offers the original artwork. Nothing was placed.");
+    }
     const started = performance.now();
     const handles = await Promise.all(filenames.map(filename => waitFor(
       () => editor.photos.getFileHandles().find(photo => photo.clientFileName === filename && photo.isUploaded()),
@@ -425,6 +435,11 @@ window.dmSticker = (() => {
       const frames = handles.map(() => addFullBleedFrame(editor));
       await Promise.all(frames.map((frame, index) => editor.service.changeFileHandleForImageItemBox(
         editor.sheet, editor.pageInfo, handles[index], frame)));
+      if (artwork === "original") {
+        await Promise.all(frames.map(frame => cutouts.restoreBackgroundOfImage(frame)));
+        const changed = filenames.filter((filename, index) => frames[index].fileHandle.clientFileName !== filename);
+        if (changed.length) throw new Error(`dm kept its cutout for ${changed.join(", ")}. Retry in a fresh project.`);
+      }
       frames.forEach(showWholePhoto);
       return frames;
     });
@@ -438,6 +453,7 @@ window.dmSticker = (() => {
     return {
       ...window.dmSticker.inspect(),
       method: "state",
+      artwork,
       expectedContours: filenames.length,
       contourCountMatches: contours === filenames.length,
       uploadWaitMs: Math.round(uploadedAt - started),
