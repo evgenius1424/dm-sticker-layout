@@ -34,7 +34,6 @@ Your assistant can take care of the repetitive work. Review the basket and compl
 | **Intelligent sheet layout** | Pack mixed shapes and sizes efficiently, preserve proportions, choose sticker size or sheet count, and report any artwork that does not fit. |
 | **Print-ready output** | Render review composites and individual 300 DPI full-bleed PNG layers for precise placement in the dm editor. |
 | **Automatic editor placement** | Batch-upload motifs, align them to the bleed and reset crop zoom instead of manually placing each sticker. |
-| **Artwork protection** | Compare dm's background-removed image with your file and restore your artwork when dm deletes lettering, details or the white border. |
 | **Quality verification** | Check dm's actual preview for readable artwork, complete motifs and separate cut contours before checkout. |
 | **Express ordering and pickup** | Prepare and verify the basket and intended store so you can complete checkout directly with dm. |
 
@@ -150,7 +149,7 @@ uv run --no-project --with-requirements skills/dm-sticker-layout/scripts/require
 uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/dm-sticker-layout
 ```
 
-[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. Evals 5 to 8 cover dm's background removal with synthetic stickers and modelled dm results, so they run without opening dm. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
+[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
 
 ## License & affiliation
 
