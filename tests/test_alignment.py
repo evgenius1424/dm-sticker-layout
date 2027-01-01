@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "dm-stickers" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts"))
 
 from PIL import Image
 
@@ -74,7 +74,7 @@ import unittest
 from pathlib import Path
 from runpy import run_path
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-stickers" / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts"
 review_needed = run_path(str(SCRIPTS / "align_dm.py"))["review_needed"]
 
 

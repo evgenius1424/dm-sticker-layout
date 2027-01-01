@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-stickers" / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts"
 
 
 class LayoutTest(unittest.TestCase):

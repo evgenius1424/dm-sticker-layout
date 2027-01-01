@@ -1,12 +1,12 @@
 {
-  "name": "dm-stickers",
+  "name": "dm-sticker-layout",
   "description": "Clean sticker artwork, pack it onto dm Foto Express Freiform sheets and prepare a verified basket for kiosk printing.",
   "author": {
     "name": "Evgenii Glinskii",
     "url": "https://github.com/evgenius1424"
   },
-  "homepage": "https://github.com/evgenius1424/dm-stickers",
-  "repository": "https://github.com/evgenius1424/dm-stickers",
+  "homepage": "https://github.com/evgenius1424/dm-sticker-layout",
+  "repository": "https://github.com/evgenius1424/dm-sticker-layout",
   "license": "MIT",
   "keywords": ["stickers", "dm-foto", "printing", "die-cut", "freiform-sticker"]
 }

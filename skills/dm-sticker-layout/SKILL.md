@@ -1,5 +1,5 @@
 ---
-name: dm-stickers
+name: dm-sticker-layout
 description: Cleans PNG or WebP sticker artwork, packs it onto dm Foto Express Freiform sheets at a chosen print size, places every motif in dm's web editor and prepares a verified basket for self-printing at a dm store kiosk. Use when the user wants to print custom or die-cut stickers at dm (dm Foto, dm-drogerie markt, CEWE editor, Freiform Sticker, Sticker Express-Abholung, Fotostation), fit many sticker images onto as few sheets as possible, remove stray pixels or gray fringe before printing stickers, or fix dm cut contours that clip, merge or drop artwork, even if they only say "print my stickers" in a German or dm context. Not for photo prints, photobooks, chat sticker packs or other print shops.
 license: MIT
 compatibility: Requires Python 3.9+ with numpy, scipy and Pillow (uv recommended), plus local file access. Uploading and basket preparation also need internet access and browser automation with JavaScript evaluation.
