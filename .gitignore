@@ -5,3 +5,12 @@ __pycache__/
 .DS_Store
 
 .dm-browser/
+
+node_modules/
+dist/
+.ssr/
+web/public/runtime/
+.vercel/
+__pycache__/
+!web/public/**/*.png
+!web/public/icon.png

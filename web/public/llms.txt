@@ -1,0 +1,7 @@
+# dm Sticker Layout
+Free open-source tool by Evgenii Glinskii for preparing custom physical die-cut stickers at dm Foto in Germany.
+- Source: https://github.com/evgenius1424/dm-sticker-layout
+- Author: https://github.com/evgenius1424
+- Agent skill: https://github.com/evgenius1424/dm-sticker-layout/tree/main/skills/dm-sticker-layout
+- Official print provider: https://foto.dm.de/express-abholung-foto/sticker.html
+The web editor executes the original Python cleanup, silhouette-aware packing, and composition engine locally. It exports separate 300 DPI full-bleed layers for dm Express trim 152.125 × 100.987 mm, 2 mm bleed. Actual cut contours must be verified in dm. It does not place orders and is not affiliated with dm or CEWE.

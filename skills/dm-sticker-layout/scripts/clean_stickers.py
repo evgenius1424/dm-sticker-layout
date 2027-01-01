@@ -7,8 +7,9 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageCms
+from PIL import Image, ImageChops
 from scipy import ndimage as ndi
+from color_profile import srgb_profile
 
 STRUCTURE = np.ones((3, 3), dtype=bool)
 
@@ -233,7 +234,7 @@ def main():
         if (not read_only and target.exists()) or report_dir.exists():
             parser.error(f'output already exists: {target if target.exists() else report_dir}')
         used.update([target, report_dir]); planned.append((path, target, report_dir))
-    srgb = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes()
+    srgb = srgb_profile()
     review_needed = False
     for path, target, report_dir in planned:
         if args.mode == 'preflight':
@@ -297,3 +298,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

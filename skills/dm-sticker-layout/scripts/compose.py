@@ -7,8 +7,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import numpy as np
-from PIL import Image, ImageCms
+from PIL import Image
 from scipy import ndimage as ndi
+from color_profile import srgb_profile
 
 
 def nonnegative(value):
@@ -62,7 +63,7 @@ def compose(layout, output, dpi, bleed, layers=False):
         layer_dir = output.with_name(f"{output.stem}-layers")
         layer_dir.mkdir(exist_ok=True)
         batch_id = uuid4().hex[:8]
-        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        profile = srgb_profile()
     for number, p in enumerate(layout["stickers"], 1):
         artwork = scale_artwork(load_artwork(p["file"]), p["short_mm"], p["angle"], ppm)
         if layers:
@@ -119,3 +120,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

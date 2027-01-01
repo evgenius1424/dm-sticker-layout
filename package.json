@@ -1,0 +1,31 @@
+{
+  "name": "dm-sticker-layout-web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "python -m unittest discover -s web/test",
+    "dev": "vite --config web/vite.config.js",
+    "build": "vite build --config web/vite.config.js && vite build --config web/vite.config.js --ssr src/prerender.jsx --outDir ../.ssr && node web/prerender.mjs",
+    "preview": "vite preview --config web/vite.config.js",
+    "predev": "node web/get-runtime.mjs",
+    "prebuild": "node web/get-runtime.mjs"
+  },
+  "keywords": [],
+  "author": "Evgenii Glinskii",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@radix-ui/react-slot": "^1.5.6",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

@@ -12,6 +12,19 @@ Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
 [**Get started**](#get-started) · [See how it works](#how-it-works) · [Clean artwork](#standalone-sticker-cleaner)
 
+## Web studio
+
+Prefer a visual workflow? The browser-based **Sticker Layout Studio**, created by [Evgenii Glinskii](https://github.com/evgenius1424), wraps the same cleanup, contour-aware packing and print-layer rendering engine in a private, interactive workspace. Drop PNG or WebP artwork, preview predicted contours, choose sizes and download the complete 300 DPI print pack. Open [dm Foto Express](https://foto.dm.de/express-abholung-foto/sticker.html) to upload and verify the actual design.
+
+Run locally with Node.js 24:
+
+```sh
+npm ci
+npm run dev
+```
+
+The web app is Vercel-ready; see [web deployment and architecture](web/README.md). Artwork stays on your device. The original agent skill remains the way to automate the live dm editor and prepare checkout.
+
 ## Give your stickers a life outside the screen
 
 You've designed a collection of stickers — perhaps with an AI image generator, a drawing app, or your own artwork. Getting beautiful physical stickers shouldn't mean spending an evening fighting a photo editor.
@@ -138,3 +151,4 @@ Released under the [MIT License](skills/dm-sticker-layout/LICENSE).
 An independent, open-source project for makers, sticker collectors, artists and anyone who wants to **print custom stickers at dm** without manually assembling sticker sheets. It is not affiliated with or endorsed by dm or CEWE.
 
 If this saves you an evening of arranging stickers, consider giving the repository a **star** — or [share feedback](https://github.com/evgenius1424/dm-sticker-layout/issues) about your print results.
+

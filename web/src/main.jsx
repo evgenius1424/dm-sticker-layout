@@ -1,0 +1,113 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {createRoot,hydrateRoot} from 'react-dom/client';
+import {ArrowUpRight,ArrowRight,Plus,Download,GitFork,Github,Layers,Upload,ChevronDown,ChevronLeft,ChevronRight,Check,LockKeyhole,SlidersHorizontal,Sparkles,LayoutGrid,X,Command,Copy,FileImage,RotateCw,Info,LoaderCircle,Trash2,BookOpen,Terminal,Scissors,ExternalLink} from 'lucide-react';
+import {Slot} from '@radix-ui/react-slot';
+import {clsx} from 'clsx';
+import {twMerge} from 'tailwind-merge';
+import './style.css';
+
+const REPO='https://github.com/evgenius1424/dm-sticker-layout';
+const DM='https://foto.dm.de/express-abholung-foto/sticker.html';
+const GUIDE=REPO+'/blob/main/skills/dm-sticker-layout/references/editor.md';
+const defaultOptions={short:37,pages:0,mode:'print-safe',rotate:true,border:4,gap:4,maximize:false};
+const demoNames=['pizza','camera','star','console','crystal'];
+const demoAssets=demoNames.map(name=>({id:name,name:name+'.png',url:'/demo/'+name+'.png',demo:true}));
+const demoResult={sheets:[{preview:'/demo/preview-1.png',count:5,size:37}],unplaced:[],demo:true};
+const cn=(...args)=>twMerge(clsx(args));
+function Button({asChild=false,variant='secondary',className,...props}){const Comp=asChild?Slot:'button';return <Comp className={cn('button',variant,className)} {...props}/>}
+function Logo(){return <span className="brand"><span className="mark"><Layers size={20} strokeWidth={2.2}/></span><span>Sticker<span className="brand-accent">layout.</span></span></span>}
+const imgUrl=bytes=>URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+const download=(bytes,name,type='image/png')=>{const url=URL.createObjectURL(new Blob([bytes],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)};
+function App(){
+ const [assets,setAssets]=useState(demoAssets),[options,setOptions]=useState(defaultOptions),[result,setResult]=useState(demoResult),[active,setActive]=useState(0),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[drag,setDrag]=useState(false),[advanced,setAdvanced]=useState(false),[palette,setPalette]=useState(false),[query,setQuery]=useState(''),[copied,setCopied]=useState(false),[view,setView]=useState('contours'),[selected,setSelected]=useState(null);
+ const fileRef=useRef(null),worker=useRef(null),busyRef=useRef(false),job=useRef(0),assetRef=useRef(assets),resultRef=useRef(result);
+ assetRef.current=assets;resultRef.current=result;
+ const revokeResult=r=>{r?.sheets?.forEach(s=>{for(const key of ['preview','compositeUrl']) if(s[key]?.startsWith('blob:')) URL.revokeObjectURL(s[key]);});r?.cleaned?.forEach(f=>URL.revokeObjectURL(f.url))};
+ const resetResult=()=>{revokeResult(resultRef.current);setResult(null);setActive(0);setView('contours')};
+ const update=(key,value)=>{setOptions(o=>({...o,[key]:value}));resetResult();setError('')};
+ const add=files=>{
+   if(busyRef.current)return;
+   const good=[...files].filter(f=>/\.(png|webp)$/i.test(f.name)&&f.size<=20*1024*1024);
+   const existing=assetRef.current.filter(a=>!a.demo);
+   if(!good.length){setError('Choose PNG or WebP files up to 20 MB each.');return}
+   const next=good.slice(0,40-existing.length).map(f=>({id:crypto.randomUUID(),name:f.name,url:URL.createObjectURL(f),file:f}));
+   if(!next.length){setError('A project can contain up to 40 stickers.');return}
+   setAssets([...existing,...next]);resetResult();setSelected(null);setError(good.length!==files.length||next.length!==good.length?'Some files were skipped. Use PNG/WebP, 20 MB per file, up to 40 stickers.':'');
+ };
+ const remove=id=>{if(busyRef.current)return;setAssets(a=>a.filter(f=>{if(f.id!==id)return true;if(!f.demo)URL.revokeObjectURL(f.url);return false}));setSelected(null);resetResult()};
+ const clear=()=>{assetRef.current.forEach(a=>{if(!a.demo)URL.revokeObjectURL(a.url)});setAssets([]);resetResult();setSelected(null);setError('')};
+ const sample=()=>{clear();setAssets(demoAssets);setOptions(defaultOptions);setResult(demoResult)};
+ const stop=()=>{job.current++;worker.current?.terminate();worker.current=null;busyRef.current=false;setBusy(false);setStatus('Layout cancelled. Your artwork is unchanged.')};
+ async function run(){
+  if(!assetRef.current.length||busyRef.current)return;
+  if(options.pages>assets.length){setError('Choose no more sheets than artwork items.');return}
+  if(!Number.isFinite(options.short)||options.short<10||options.short>90){setError('Short side must be between 10 and 90 mm.');return}
+  const runId=++job.current;busyRef.current=true;setBusy(true);setError('');setStatus('Preparing your artwork');resetResult();
+  try{
+   const files=await Promise.all(assets.map(async(a,i)=>({safeName:String(i+1).padStart(2,'0')+'-'+a.name.replace(/[^\p{L}\p{N}_.-]/gu,'_'),bytes:await (a.file||await (await fetch(a.url)).blob()).arrayBuffer()})));
+   if(!busyRef.current||job.current!==runId)return;
+   if(!worker.current){
+     worker.current=new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'});
+     worker.current.onerror=e=>{setError(e.message||'Engine failed to start. Try again.');setBusy(false);busyRef.current=false;worker.current?.terminate();worker.current=null};
+     worker.current.onmessage=({data})=>{
+       if(data.type==='progress'){setStatus(data.message);return}
+       busyRef.current=false;setBusy(false);
+       if(data.type==='error'){setError(data.message.replace(/^.*?ValueError: /s,''));setStatus('');return}
+       const r=data.result;r.sheets=r.sheets.map(s=>({...s,preview:imgUrl(s.preview),compositeUrl:imgUrl(s.composite)}));r.cleaned=r.cleaned.map((f,i)=>({...f,id:assetRef.current[i]?.id,url:imgUrl(f.bytes)}));setResult(r);setActive(0);setStatus('Layout ready');
+     };
+   }
+   worker.current.postMessage({files,options});
+  }catch(e){busyRef.current=false;setBusy(false);setError(e.message||'Unable to open artwork.')}
+ }
+ const sheet=result?.sheets?.[active];
+ const selectedClean=result?.cleaned?.find(f=>f.id===selected?.id);
+ const changes=result?.reports?.reduce((sum,r)=>sum+(r.changes?.modified_pixels||0),0)||0;
+ const allPlaced=result&&!result.unplaced.length;
+ const chooseFiles=()=>fileRef.current?.click();
+ const commands=[{name:'Add artwork',key:'⌘ O',icon:Plus,action:chooseFiles},{name:'Generate layout',key:'⌘ ↵',icon:Sparkles,action:run},{name:'Load example',icon:LayoutGrid,action:sample},{name:'Download print pack',icon:Download,action:()=>result?.zip?download(result.zip,'dm-stickers.zip','application/zip'):run()},{name:'Printing guide',icon:BookOpen,action:()=>document.querySelector('#guide').scrollIntoView({behavior:'smooth'})},{name:'Open GitHub repository',icon:Github,action:()=>window.open(REPO,'_blank','noopener')}];
+ useEffect(()=>{const onKey=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p);setQuery('')}else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='o'){e.preventDefault();chooseFiles()}else if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();run()}else if(e.key==='Escape'){setPalette(false);setSelected(null)}};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey)},[assets,options]);
+ useEffect(()=>()=>{worker.current?.terminate();revokeResult(resultRef.current);assetRef.current.forEach(a=>{if(!a.demo)URL.revokeObjectURL(a.url)})},[]);
+ async function copyHelper(){if(!sheet?.layers)return;const {default:editorSource}=await import('../../skills/dm-sticker-layout/scripts/editor.js?raw');const script=editorSource+'\nawait dmSticker.placeSheet('+JSON.stringify(sheet.layers.map(l=>l.name))+');';try{await navigator.clipboard.writeText(script);setCopied(true);setTimeout(()=>setCopied(false),2400)}catch{download(script,'align-sheet.js','text/javascript')}}
+ return <>
+ <header className="topbar"><div className="nav-inner"><a href="#top" className="logo-link" aria-label="Sticker layout home"><Logo/></a><nav><a href="#studio" className="nav-active">Studio</a><a href="#guide">How it works</a><a href="#developers">Developers</a></nav><div className="nav-actions"><Button className="command-button" onClick={()=>{setPalette(true);setQuery('')}} aria-label="Command menu"><Command size={15}/><span> K</span></Button><Button asChild><a href={REPO} target="_blank" rel="noreferrer"><Github size={16}/> <span>GitHub</span><ArrowUpRight size={13}/></a></Button></div></div></header>
+ <main id="top" className="container">
+  <section className="intro"><div><div className="eyebrow"><span className="dot"/> OPEN SOURCE · MADE FOR dm FOTO</div><h1>Make it <span>stick.</span></h1><p>Turn your artwork into real stickers. Automatically clean, arrange and prepare print-ready sheets for dm Foto Express.</p></div><div className="intro-note"><LockKeyhole size={17}/><div><strong>Private by design</strong><small>Everything runs on your device.</small></div></div></section>
+  <section className="studio" id="studio" aria-label="Sticker studio">
+   <div className="studio-top"><div className="studio-title"><span className="studio-icon"><LayoutGrid size={17}/></span><div><strong>Sticker studio</strong><span>Freiform · Express-Abholung</span></div></div><div className="studio-actions">{result?.demo&&<span className="sample-pill">Example project</span>}<Button onClick={sample} disabled={busy} className="sample-btn">Try example</Button><Button variant="primary" disabled={busy||!assets.length} onClick={()=>result?.zip?download(result.zip,'dm-stickers.zip','application/zip'):run()}><Download size={16}/><span>{result?.zip?'Download ZIP':'Prepare export'}</span></Button></div></div>
+   <div className="workspace">
+    <aside className="assets-panel"><div className="panel-title"><span>Artwork <span className="count">{assets.length}</span></span>{assets.length>0&&<button className="icon-btn" aria-label="Clear artwork" title="Clear artwork" disabled={busy} onClick={clear}><Trash2 size={15}/></button>}</div>
+     <div className={cn('dropzone',drag&&'drag')} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);add(e.dataTransfer.files)}}><button disabled={busy} onClick={chooseFiles}><Upload size={19}/><strong>Add stickers</strong><small>Drop PNG or WebP files</small></button></div><input hidden type="file" accept=".png,.webp,image/png,image/webp" multiple ref={fileRef} onChange={e=>{add(e.target.files);e.target.value=''}}/>
+     <div className="asset-list">{assets.map(a=><div className="asset" key={a.id}><button className="asset-main" onClick={()=>setSelected(a)}><span className="thumb"><img src={a.url} alt=""/></span><span className="asset-description"><strong>{a.name}</strong><small>{a.demo?'Example':(a.file.size/1024).toFixed(0)+' KB'}</small></span></button><button className="icon-btn remove" disabled={busy} onClick={()=>remove(a.id)} aria-label={'Remove '+a.name}><X size={14}/></button></div>)}</div>
+     <div className="aside-bottom"><FileImage size={14}/> Original files stay unchanged</div>
+    </aside>
+    <div className="preview-panel"><div className="preview-header"><span><span className="live-dot"/> {busy?'Working':result?'Sheet preview':'Preview'}</span><div className="segmented"><button className={view==='contours'?'active':''} onClick={()=>setView('contours')}>Cut contours</button><button title={result?.demo?'Generate a layout to view its composite':'View print artwork'} disabled={!sheet?.compositeUrl} className={view==='print'?'active':''} onClick={()=>setView('print')}>Artwork</button></div></div>
+     <div className="canvas">
+       {sheet?<div className="sheet-wrap"><div className="dimension"><span/>152.125 mm<span/></div><div className="vertical-dimension">100.987 mm</div><div className="paper"><img src={view==='print'?sheet.compositeUrl:sheet.preview} alt={'Sticker layout sheet '+(active+1)}/></div><div className="sheet-caption"><span><span className="pink-line"/> Estimated cut line</span><span>dm Express · landscape</span></div></div>:<div className="empty"><div className="empty-icon">{busy?<LoaderCircle className="spin" size={30}/>:<Scissors size={30}/>}</div><h3>{busy?'Arranging your stickers':assets.length?'Ready to arrange':'A fresh canvas'}</h3><p>{busy?status:assets.length?'Generate a layout to see how your artwork fits.':'Add your artwork to make something worth sticking.'}</p>{!busy&&<Button variant="primary" onClick={assets.length?run:chooseFiles}>{assets.length?<Sparkles size={16}/>:<Plus size={16}/>} {assets.length?'Generate layout':'Add artwork'}</Button>}{busy&&<Button onClick={stop}>Cancel</Button>}</div>}
+     </div>
+     <div className="preview-footer"><div className="sheet-controls"><button className="icon-btn" aria-label="Previous sheet" disabled={active===0} onClick={()=>setActive(a=>a-1)}><ChevronLeft size={17}/></button><span>Sheet {sheet?active+1:0} of {result?.sheets.length||0}</span><button className="icon-btn" aria-label="Next sheet" disabled={!result||active===result.sheets.length-1} onClick={()=>setActive(a=>a+1)}><ChevronRight size={17}/></button></div><span className="placed-count">{allPlaced?<><Check size={14}/> {result.sheets.reduce((n,s)=>n+s.count,0)} {result.sheets.reduce((n,s)=>n+s.count,0)===1?'sticker':'stickers'} placed</>:result?<><Info size={14}/> {result.unplaced.length} unplaced</>:null}</span></div>
+    </div>
+    <aside className="settings"><div className="panel-title">Layout settings <SlidersHorizontal size={16}/></div><div className="setting"><label htmlFor="format">Print format</label><div className="format-card" id="format"><span className="format-icon"><Layers size={19}/></span><div><strong>dm Freiform Express</strong><small>152.125 × 100.987 mm</small></div><Check size={15} className="format-check"/></div></div>
+     <div className="setting"><div className="label-row"><label htmlFor="size">Sticker short side</label><span className="number-display">{options.maximize?'Auto':options.short+' mm'}</span></div><input id="size" aria-label="Sticker short side in millimeters" type="range" min="10" max="90" value={options.short} disabled={busy||options.maximize} onChange={e=>update('short',+e.target.value)}/><div className="range-labels"><span>10 mm</span><span>90 mm</span></div><label className="check-label"><input type="checkbox" checked={options.maximize} disabled={busy} onChange={e=>update('maximize',e.target.checked)}/> Maximize size to fit</label></div>
+     <div className="setting"><label htmlFor="pages">Number of sheets</label><select id="pages" value={options.pages} disabled={busy} onChange={e=>update('pages',+e.target.value)}><option value="0">Automatic</option>{Array.from({length:Math.min(assets.length,10)},(_,i)=><option key={i+1} value={i+1}>{i+1} {i===0?'sheet':'sheets'}</option>)}</select>{options.maximize&&!options.pages&&<small>Maximize uses one sheet by default.</small>}</div>
+     <div className="setting"><label htmlFor="clean">Artwork cleanup</label><select id="clean" value={options.mode} disabled={busy} onChange={e=>update('mode',e.target.value)}><option value="print-safe">Print-safe (recommended)</option><option value="conservative">Conservative</option><option value="white-rim">White rim repair</option><option value="none">No cleanup</option></select><small>{options.mode==='white-rim'?'May affect opaque gray edge pixels. Review carefully.':'Preserves original files and intentional white borders.'}</small></div>
+     <div className="toggle-row"><div><strong>Allow rotation</strong><small>Fit more on each sheet</small></div><button role="switch" aria-label="Allow rotation" aria-checked={options.rotate} className={cn('switch',options.rotate&&'on')} disabled={busy} onClick={()=>update('rotate',!options.rotate)}><span/></button></div>
+     <button className="advanced-toggle" onClick={()=>setAdvanced(a=>!a)}><span>Advanced settings</span><ChevronDown size={16} className={advanced?'up':''}/></button>{advanced&&<div className="advanced"><label>Estimated cut offset (mm)<input type="number" min="0" max="15" disabled={busy} value={options.border} onChange={e=>update('border',Math.max(0,Math.min(15,+e.target.value)))}/></label><label>Cut gap (mm)<input type="number" min="0" max="15" disabled={busy} value={options.gap} onChange={e=>update('gap',Math.max(0,Math.min(15,+e.target.value)))}/></label></div>}
+     <div className="run-area"><Button variant="primary" disabled={busy||!assets.length} onClick={run}><Sparkles size={17}/> {busy?'Generating…':'Generate layout'}<kbd>⌘ ↵</kbd></Button><small>300 DPI · 2 mm bleed · PNG</small></div>
+    </aside>
+   </div>
+   {error&&<div role="alert" className="error"><Info size={18}/><span>{error}</span><button className="icon-btn" onClick={()=>setError('')} aria-label="Dismiss error"><X size={16}/></button></div>}
+   {result?.unplaced.length>0&&<div className="error"><Info size={18}/><span>These did not fit: {result.unplaced.join(', ')}. Add sheets or choose a smaller size. The archive contains only placed layers.</span></div>}
+   {result?.zip&&<div className="export-bar"><div><strong><Check size={17}/> Print pack ready</strong><small>{result.sheets.length} sheet(s) · exact full-bleed layers · {changes>0?changes.toLocaleString()+' pixels modified · inspect cleaned artwork':'Review diagnostics in ZIP'}</small></div><div><Button onClick={()=>download(sheet.composite,'sheet-'+(active+1)+'.png')}>Composite</Button><Button onClick={copyHelper}><Copy size={15}/> {copied?'Copied!':'Copy alignment helper'}</Button><Button asChild variant="primary"><a href={DM} target="_blank" rel="noreferrer">Open dm Foto <ArrowUpRight size={15}/></a></Button></div></div>}
+  </section>
+  <div className="studio-foot"><span><LockKeyhole size={14}/> No uploads to a server. No registration. No tracking.</span><span>Estimates only. Always verify the actual cut contours in dm.</span></div>
+  <section id="guide" className="guide"><div className="section-lead"><div className="eyebrow">FROM PIXELS TO PAPER</div><h2>Three steps. Real stickers.</h2><p>No more resizing every motif by hand.</p></div><div className="steps"><article><div className="step-icon"><Upload size={23}/></div><h3>1. Add your artwork</h3><p>Bring transparent PNG or WebP files from your design app or image generator. The cleaner checks edge transparency and preserves your artwork.</p></article><article><div className="step-icon purple"><LayoutGrid size={23}/></div><h3>2. Generate a sheet</h3><p>Choose the size, number of sheets and rotation. The original contour-aware packing engine prepares individual 300 DPI full-bleed layers.</p></article><article><div className="step-icon green"><Scissors size={23}/></div><h3>3. Print at dm</h3><p>Download and extract your print pack. Open a fresh Express project for each sheet, upload its individual layers, align to bleed and verify every magenta outline.</p><a className="text-link" href={DM} target="_blank" rel="noreferrer">Open dm Foto Express <ArrowUpRight size={15}/></a></article></div>
+  <div className="guide-detail"><div><h3>Precise alignment, without guesswork.</h3><p>Use the exact editor helper from the repository with your uploaded filenames, or follow the manual guide. Each layer has the full sheet dimensions: align its frame to the bleed, set crop zoom to minimum, and compare the actual Vorschau. Complete checkout yourself at dm and use your pickup code at the photo terminal.</p></div><Button asChild><a href={GUIDE} target="_blank" rel="noreferrer"><BookOpen size={16}/> Editor guide <ArrowUpRight size={14}/></a></Button></div></section>
+  <section id="developers" className="developers"><div><div className="eyebrow">OPEN SOURCE · MIT LICENSE</div><h2>Built to be understood.</h2><p>The same engine powers the web studio and the original agent skill. Run it locally, inspect the algorithms, or let a compatible assistant automate the dm editor and prepare your basket.</p><div className="author"><a href="https://github.com/evgenius1424" target="_blank" rel="noreferrer" className="avatar">EG</a><div><strong>Evgenii Glinskii</strong><small>Creator & software engineer · Berlin</small></div></div></div><div className="dev-card"><div className="dev-card-title"><Terminal size={18}/> Install the agent skill</div><code>npx skills add https://github.com/evgenius1424/dm-sticker-layout --skill dm-sticker-layout -g --audit</code><Button onClick={async()=>{try{await navigator.clipboard.writeText('npx skills add '+REPO+' --skill dm-sticker-layout -g --audit');setCopied(true);setTimeout(()=>setCopied(false),2000)}catch{}}}><Copy size={15}/> {copied?'Copied!':'Copy command'}</Button><a className="text-link" href={REPO} target="_blank" rel="noreferrer">Explore the source <ArrowUpRight size={15}/></a></div></section>
+ </main>
+ <footer><div className="footer-inner"><Logo/><span>Independent project by <a href="https://github.com/evgenius1424">Evgenii Glinskii</a>. Not affiliated with dm or CEWE.</span><a href={REPO} target="_blank" rel="noreferrer">Source on GitHub <ArrowUpRight size={13}/></a></div></footer>
+ {palette&&<div className="overlay" onClick={()=>setPalette(false)}><div className="palette" role="dialog" aria-modal="true" aria-label="Command menu" onClick={e=>e.stopPropagation()}><input autoFocus placeholder="Search commands…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){const c=commands.find(c=>c.name.toLowerCase().includes(query.toLowerCase()));if(c){setPalette(false);c.action()}}}}/><div>{commands.filter(c=>c.name.toLowerCase().includes(query.toLowerCase())).map(c=><button key={c.name} disabled={busy} onClick={()=>{setPalette(false);c.action()}}><c.icon size={18}/><span>{c.name}</span><kbd>{c.key}</kbd></button>)}</div><small>Esc to close · Enter to run first match</small></div></div>}
+ {selected&&<div className="overlay" onClick={()=>setSelected(null)}><div className="art-dialog" role="dialog" aria-modal="true" aria-label="Artwork preview" onClick={e=>e.stopPropagation()}><div><strong>{selected.name}</strong><button className="icon-btn" aria-label="Close artwork preview" onClick={()=>setSelected(null)}><X size={20}/></button></div><div className={selectedClean?'art-compare':'art-single'}><figure><img src={selected.url} alt={'Original '+selected.name}/><figcaption>Original artwork</figcaption></figure>{selectedClean&&<figure><img src={selectedClean.url} alt={'Cleaned '+selected.name}/><figcaption>Prepared artwork</figcaption></figure>}</div></div></div>}
+ </>;
+}
+export {App};
+if(typeof document!=='undefined'){const root=document.getElementById('root');if(root.hasChildNodes())hydrateRoot(root,<App/>);else createRoot(root).render(<App/>)}
