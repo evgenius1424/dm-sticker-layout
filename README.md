@@ -28,7 +28,7 @@ There is no dragging, resizing or rotating, and no printer or cutting machine to
 
 - **It fits more onto each sheet.** Stickers are packed by their real shape, not as rectangles. You choose the size or the number of sheets, and anything that does not fit is reported.
 - **It fills in dm's editor for you.** In our test, five stickers were uploaded and placed in about two seconds. Dragging them by script took eleven.
-- **It protects your artwork.** dm runs its own background removal on every sticker, which can delete words and fine details. The skill can put your original back.
+- **It protects your artwork.** dm runs its own background removal on every sticker, which can delete words and fine details. The skill compares the result with your file and puts your original back when something is lost.
 - **It finds the pixels you can't see.** Faint specks and gray fringes that look fine on screen can show up in print. They are cleaned before upload, and your originals stay untouched.
 - **You stay in control of the order.** The assistant stops before the purchase. You review the basket, pay and get your pickup code directly from dm.
 
@@ -71,7 +71,6 @@ Select your AI assistant when prompted. If the installer offers `find-skills`, s
 | --- | --- |
 | Print a whole collection | “Pack these stickers onto two dm sheets. Try 45 to 50 mm.” |
 | Check my files first | “Inspect the PNGs in ~/Downloads/Stickers for stray pixels and stained edges.” |
-| Keep every detail | “Place them on the dm sheet and keep the original artwork.” |
 | Order | “Upload the sheets to dm Foto Express, check the preview and prepare checkout for my store.” |
 
 Stickers are **50 mm on the short side** unless you ask for another size.
@@ -159,7 +158,7 @@ uv run --no-project --with-requirements skills/dm-sticker-layout/scripts/require
 uvx --from "git+https://github.com/agentskills/agentskills#subdirectory=skills-ref" skills-ref validate skills/dm-sticker-layout
 ```
 
-[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Run both against your assistant when you change `SKILL.md`.
+[evals.json](skills/dm-sticker-layout/evals/evals.json) holds realistic tasks with pass criteria. [trigger-queries.json](skills/dm-sticker-layout/evals/trigger-queries.json) lists prompts that should and should not activate the skill. Evals 5 to 8 cover dm's background removal with synthetic stickers and modelled dm results, so they run without opening dm. Run both against your assistant when you change `SKILL.md`.
 
 ## License & affiliation
 
