@@ -110,6 +110,9 @@ class CleanerSampleTest(unittest.TestCase):
             self.assertGreater(findings["stained_edge_pixels"], 0)
             self.assertEqual(clean(source, root / "ready", "dm-ready"), 0)
             self.assertEqual(clean(root / "ready/badge-export.png", root / "after", "preflight", "--fail-on-findings"), 0)
+            with Image.open(root / "ready/badge-export.png") as image:
+                colors = [color for _, color in image.convert("RGBA").getcolors(image.width * image.height)]
+            self.assertFalse([color for color in colors if color[3] > 32 and color[:3] == (137, 138, 133)])
 
 
 def run_comparison(upload, placed):
