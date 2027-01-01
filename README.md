@@ -6,7 +6,6 @@ Clean your artwork, fit it onto sticker sheets, let the assistant upload and ali
 
 Built for **dm Foto Freiform Sticker Express-Abholung** in Germany.
 
-[![CI](https://github.com/evgenius1424/dm-sticker-layout/actions/workflows/ci.yml/badge.svg)](https://github.com/evgenius1424/dm-sticker-layout/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776AB.svg?logo=python&logoColor=white)](#requirements)
 [![Agent skill](https://img.shields.io/badge/Agent_Skill-dm--sticker--layout-6E56CF.svg)](skills/dm-sticker-layout/SKILL.md)
