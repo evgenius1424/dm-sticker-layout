@@ -8,7 +8,7 @@ Use the directory containing `SKILL.md` as the skill path. In these examples, re
 
 First prepare and verify cleaned PNGs as described in [artwork cleanup](artwork.md); pass that working folder as `INPUT`. The packing and rendering scripts do not remove white outlines or fringe noise.
 
-Reuse a compatible virtual environment or create one with `python3 -m venv ENV` (on Windows, `py -3 -m venv ENV`). With the environment’s Python, install the dependencies once.
+Use the `uv run` commands in [SKILL.md](../SKILL.md#scripts) when `uv` is available. They install the dependencies automatically, so skip the environment setup. Otherwise reuse a compatible virtual environment or create one with `python3 -m venv ENV` (on Windows, `py -3 -m venv ENV`). With the environment’s Python, install the dependencies once.
 
 ```sh
 python -m pip install -r SKILL_DIR/scripts/requirements.txt
@@ -22,7 +22,7 @@ Replace `N` with the requested sheet count. If the packer writes a single `OUTPU
 - For a mix of exact sizes, pass `--sizes sizes.json` with an object mapping every artwork path to its visible short side in mm. Resolve paths relative to the JSON file. The composer uses the per-motif sizes in the layout. Use version 2 calibration to apply measured cuts to mixed sizes.
 - For a requested range, try the preferred size first, then the lower end. A second attempt with `--border 3 --gap 3` can fit more motifs. Use dm’s live print preview to verify spacing. If the requested size and count still leave any unplaced design, ask which constraint to change.
 - Check every layout or manifest’s `unplaced` list and inspect each preview. Use a fresh output directory and keep the original input paths available until rendering finishes.
-- The composer writes a composite for review and a `*-layers` folder for each sheet. Upload those uniquely named 300 dpi full-bleed layers to dm. Each contains one motif at its packed coordinates. The layer render also clears detached pixels of alpha 1–8 introduced by resampling and normalizes fully transparent RGB.
+- The composer writes a composite for review and a `*-layers` folder for each sheet. Upload those uniquely named 300 dpi full-bleed layers to dm. Each contains one motif at its packed coordinates. The layer render also clears the haze and tinted white edges introduced by resampling and normalizes fully transparent RGB.
 
 ## Pack with measured cuts
 

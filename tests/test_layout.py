@@ -104,6 +104,29 @@ class LayoutTest(unittest.TestCase):
         result = self.pack("--sizes", sizes, success=False)
         self.assertIn("missing sizes for", result.stderr)
 
+    def test_layers_have_no_resampling_haze_or_tinted_white_edges(self):
+        for source in self.art.iterdir():
+            shape = Image.new("RGBA", (900, 1100), (255, 255, 255, 0))
+            draw = ImageDraw.Draw(shape)
+            draw.ellipse((20, 20, 880, 1080), fill="white")
+            draw.ellipse((120, 120, 780, 980), fill="brown")
+            shape.save(source)
+        self.pack("--pages", 1, "--short", 30, "--angles", 30)
+        self.command("compose.py", self.out / "layout.json", "--layers")
+        layers = list((self.out / "page-layers").glob("*.png"))
+        self.assertTrue(layers)
+        self.command("clean_stickers.py", self.out / "page-layers", "--output", self.root / "preflight",
+                     "--mode", "preflight", "--fail-on-findings")
+
+    def test_enlarged_layers_have_no_resampling_haze(self):
+        samples = SCRIPTS.parent / "evals" / "files"
+        cleaned, sheets = self.root / "cleaned", self.root / "sheets"
+        self.command("clean_stickers.py", samples / "wave-gray-rim.png", "--output", cleaned, "--mode", "dm-ready")
+        self.command("nest.py", cleaned, "--sheet", "152.125x100.987", "--out", sheets)
+        self.command("compose.py", sheets / "layout.json", "--bleed", 2, "--layers")
+        self.command("clean_stickers.py", sheets / "page-layers", "--output", self.root / "preflight",
+                     "--mode", "preflight", "--fail-on-findings")
+
     def test_mixed_measured_mode_uses_recorded_sizes_and_angles(self):
         names = sorted(self.art.glob("*.png"))
         sizes = self.root / "sizes.json"

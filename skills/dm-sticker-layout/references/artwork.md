@@ -3,14 +3,29 @@
 ## Required checks for print orders
 
 - Review every source diagnostic, then inspect every exact upload file at full resolution over light and dark backgrounds. Include handoff exports. Re-run the analysis on the upload files and verify that fully transparent pixels use white RGB. Review faint disconnected pixels and verify that any remaining islands are intentional.
-- If you find stray pixels, gray fringe, halos or clipped details, tell the user which filenames or sheets are affected, what you observed, and which fix you recommend before continuing. Distinguish visible defects from diagnostic findings such as hidden RGB. Recommend conservative cleanup for unwanted faint specks or hidden RGB, white-rim cleanup for verified gray fringe on an intentional white rim, or correcting crop and placement for clipped artwork. Clean working copies and regenerate the affected upload layers. Compare the result against the source at full resolution. Preserve intentional white rims, detached details and lettering, and recheck size and spacing if cleanup changes the silhouette.
+- If you find stray pixels, gray fringe, halos or clipped details, tell the user which filenames or sheets are affected, what you observed, and which fix you recommend before continuing. Distinguish visible defects from diagnostic findings such as hidden RGB. Recommend `dm-ready` cleanup for haze, stained edges, faint specks or hidden RGB, white-rim cleanup for verified gray fringe on an intentional white rim, or correcting crop and placement for clipped artwork. Clean working copies and regenerate the affected upload layers. Compare the result against the source at full resolution. Preserve intentional white rims, detached details and lettering, and recheck size and spacing if cleanup changes the silhouette.
 - Check every dm print preview for visible artifacts and extra, doubled or merged cut contours. Re-upload corrected layers and verify the resulting preview again. If any motif or preview still fails or cannot be inspected, stop before adding the batch to the basket or submitting it.
+
+## Default cleanup for dm
+
+Use `dm-ready` for background-removed and AI-generated artwork. Background removal often leaves haze that is invisible on screen and edge pixels that keep the old background colour.
+
+```sh
+python SKILL_DIR/scripts/clean_stickers.py INPUT --output CLEANED --mode dm-ready
+python SKILL_DIR/scripts/clean_stickers.py CLEANED --output PREFLIGHT --mode preflight --fail-on-findings
+```
+
+- **Haze.** Removes pixels with alpha 1–32 that do not touch a more visible pixel, whether they are detached or joined to the sticker. `conservative` keeps haze that is joined, clustered or above alpha 3.
+- **Stained edges.** Recolours partly transparent outer edge pixels to white when the nearest opaque pixel is white. Alpha and the silhouette stay unchanged.
+- **Gray rim and hidden RGB.** Applies the `targeted-gray-rim` repair and sets transparent pixels to white RGB.
+
+Coloured art that reaches the edge, soft shadows and glows wider than two pixels, and detached details above alpha 32 stay. A detached detail that is fainter than that is removed, so compare `difference.png` with the source. Preflight reports the same defects as `haze_pixels` and `stained_edge_pixels`. `compose.py --layers` repeats the haze and edge repair after scaling, because resampling creates both again.
 
 ## Diagnostics and cleanup modes
 
 Analyse every PNG and WebP before packing. Read the alpha histogram, `near_invisible_outside_main`, `visible_components_outside_largest`, `nonwhite_transparent_pixels`, and the transparent-region report. Inspect the amplified alpha and the image on light and dark backgrounds, especially around the perimeter and intentional detached details. Component counts alone do not prove defects: faint or disconnected pixels can be antialiasing or artwork, and hidden RGB is valid PNG data. A file without transparency may have a solid background; identify it as such rather than claiming the cleaner can remove it.
 
-When analysis or visual inspection suggests unwanted faint noise, fringe or non-white hidden RGB, explain the findings and recommend cleaning a copy. Use `conservative` for faint disconnected noise and hidden RGB; suggest `print-safe` only if a near-white outer edge appears contaminated and the user wants it repaired. If preparing artwork for printing is already requested, continue with the appropriate cleanup and show the result rather than asking permission for a routine reversible edit. State that analysis does not prove what caused a physical printing defect.
+When analysis or visual inspection suggests unwanted faint noise, fringe or non-white hidden RGB, explain the findings and recommend cleaning a copy. Start with `dm-ready`. Use `conservative` when only faint disconnected noise and hidden RGB may change; suggest `print-safe` only if a near-white outer edge appears contaminated and the user wants it repaired. If preparing artwork for printing is already requested, continue with the appropriate cleanup and show the result rather than asking permission for a routine reversible edit. State that analysis does not prove what caused a physical printing defect.
 
 The cleaner normalises transparent pixels to white RGB and removes only small, faint disconnected components distant from the largest visible component. A detached detail may be intentional: compare diagnostics before use. `print-safe` additionally changes the RGB of qualifying near-white semitransparent pixels at an exterior edge adjoining opaque white. It retains alpha and leaves opaque pixels intact. When the user requests cleanup of a known white sticker rim, use `white-rim` to trim a narrow neutral-gray fringe beside solid white. This may soften or trim the outermost opaque gray pixels. Apply it only to artwork with an intentional white rim, and compare the result at full resolution. These modes preserve the white border.
 
@@ -32,7 +47,7 @@ python SKILL_DIR/scripts/clean_stickers.py EXACT_UPLOAD.png --output PREFLIGHT -
 python SKILL_DIR/scripts/clean_stickers.py INPUT.png --output CLEANED --mode targeted-gray-rim
 ```
 
-Status 2 means the exact file needs review for gray-rim candidates, nonwhite hidden RGB, or disconnected pixels. Review intentional artwork against the source before proceeding. A zero status still requires the visual proof.
+Status 2 means the exact file needs review for haze, stained edges, gray-rim candidates, nonwhite hidden RGB, or disconnected pixels. Review intentional artwork against the source before proceeding. A zero status still requires the visual proof.
 
 Open `gray-rim-candidates.png` to locate the white marks in the mask. The `gray_rim_candidates` report lists pixel counts, bounds and thresholds. The scan looks for horizontal or vertical runs up to three pixels wide that lead directly from exterior transparency to solid opaque white backing. It requires neutral gray and a 3×3 block of nearly white backing. This can find gray still connected to the main shape. A clear mask can miss thicker, darker, coloured or irregular defects. Check the full perimeter and interior on both white and dark backgrounds regardless of the count.
 
