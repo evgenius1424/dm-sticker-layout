@@ -41,6 +41,7 @@ window.dmSticker = (() => {
 
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitForEditor = () => pause(650);
+  const photosButton = 'button[title="Fotofläche hinzufügen und Fotos finden"]';
   const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
     .reverse().find(image => image.alt.endsWith(` ${filename}.`));
@@ -125,6 +126,13 @@ window.dmSticker = (() => {
   }
 
   return {
+    async preflight() {
+      const pointerMissing = missingPointerControls();
+      const { missing: stateMissing } = await inspectEditorState();
+      const method = !stateMissing.length ? "state" : !pointerMissing.length ? "pointer" : "accessibility";
+      return { method, stateMissing, pointerMissing };
+    },
+
     place(filename) {
       const photo = required(thumbnail(filename), filename);
       required(document.querySelector(frameControl), "Leere Fotofläche hinzufügen").click();
@@ -161,8 +169,7 @@ window.dmSticker = (() => {
         const frameStart = performance.now();
         try {
           if (!document.querySelector(frameControl)) {
-            required(document.querySelector('button[title="Fotofläche hinzufügen und Fotos finden"]'),
-              "Fotos").click();
+            required(document.querySelector(photosButton), "Fotos").click();
           }
           await waitFor(() => document.querySelector(frameControl), "Fotofläche");
           await waitFor(() => thumbnail(filename), filename);
@@ -309,27 +316,63 @@ window.dmSticker = (() => {
     }
   }
 
+  function missingPointerControls() {
+    const controls = {
+      "product page": () => page(),
+      "bleed boundary": () => bleedBox(),
+      "Fotos button": () => document.querySelector(photosButton),
+      "photo upload input": () => document.querySelector("input[type=file]"),
+    };
+    return missingFrom(controls);
+  }
+
   async function findEditorState() {
-    const host = required(document.querySelector("cw-design-area"), "design area");
-    const views = await captureAngularViews(host.__ngContext__);
-    const objects = [...views.values()].filter(Array.isArray).flat()
-      .filter(value => value && typeof value === "object");
+    const { editor, missing } = await inspectEditorState();
+    if (missing.length) throw new Error(`dm's editor state has changed. Missing: ${missing.join(", ")}`);
+    return editor;
+  }
+
+  async function inspectEditorState() {
+    let objects;
+    try {
+      const host = required(document.querySelector("cw-design-area"), "design area");
+      const views = await captureAngularViews(host.__ngContext__);
+      objects = [...views.values()].filter(Array.isArray).flat()
+        .filter(value => value && typeof value === "object");
+    } catch (error) {
+      return { editor: null, missing: [error.message] };
+    }
     const area = objects.find(value => value.designAreaService && value.printArea && value.productPageInfo);
-    const photos = objects.find(value => value.fileHandleService?.getFileHandles)?.fileHandleService;
-    const zone = window.getAllAngularTestabilities?.()[0]?._ngZone;
     const editor = {
-      zone,
-      photos,
+      zone: window.getAllAngularTestabilities?.()[0]?._ngZone,
+      photos: objects.find(value => value.fileHandleService?.getFileHandles)?.fileHandleService,
       service: area?.designAreaService,
       history: area?.designAreaService?.undoRedoService,
       sheet: area?.printArea,
       pageInfo: area?.productPageInfo,
     };
-    const ready = zone?.run && photos && editor.pageInfo?.itemPlacementArea?.dimension &&
-      Array.isArray(editor.sheet?._items) && editor.history?.pushStateToUndoStack &&
-      editor.service.addEmptyImageItem && editor.service.changeFileHandleForImageItemBox;
-    if (!ready) throw new Error("dm's editor state has changed");
-    return editor;
+    const isFunction = value => typeof value === "function";
+    const missing = missingFrom({
+      "zone.run": () => isFunction(editor.zone.run),
+      "getFileHandles": () => isFunction(editor.photos.getFileHandles),
+      "addEmptyImageItem": () => isFunction(editor.service.addEmptyImageItem),
+      "changeFileHandleForImageItemBox": () => isFunction(editor.service.changeFileHandleForImageItemBox),
+      "pushStateToUndoStack": () => isFunction(editor.history.pushStateToUndoStack),
+      "sheet items": () => Array.isArray(editor.sheet._items),
+      "full-bleed size": () => editor.pageInfo.itemPlacementArea.dimension.width > 0,
+      "full-bleed center": () => Number.isFinite(editor.pageInfo.itemPlacementArea.center.x),
+    });
+    return { editor, missing };
+  }
+
+  function missingFrom(checks) {
+    return Object.keys(checks).filter(name => {
+      try {
+        return !checks[name]();
+      } catch {
+        return true;
+      }
+    });
   }
 
   // Production Angular keeps its view registry private, so catch the Map while a panel opens.
@@ -342,8 +385,8 @@ window.dmSticker = (() => {
     Map.prototype.get = function (key) { inspectMap(this); return get.call(this, key); };
     Map.prototype.set = function (key, value) { inspectMap(this); return set.call(this, key, value); };
     try {
-      for (const title of ["Seitenlayout wählen", "Fotofläche hinzufügen und Fotos finden"]) {
-        document.querySelector(`button[title="${title}"]`)?.click();
+      for (const button of ['button[title="Seitenlayout wählen"]', photosButton]) {
+        document.querySelector(button)?.click();
         for (let attempt = 0; attempt < 20 && !views; attempt++) await pause(25);
       }
     } finally {
