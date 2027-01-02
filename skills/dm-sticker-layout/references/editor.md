@@ -14,18 +14,37 @@
 
 dm removes the background of every placed photo and often deletes words, thin lines or white borders. Only a script that can change dm's page puts the original back, so check this before uploading.
 
-1. In each dm project, evaluate [editor.js](../scripts/editor.js) in the page's own JavaScript context and await `dmSticker.preflight()`. It may open panels but adds nothing to the draft. Continue with the upload when `method` is `state` and `canRestoreArtwork` is `true`.
-2. Otherwise stop before uploading and tell the user in plain words: "dm removes the background of every sticker by itself, and it often deletes words, thin lines or white borders. I can only put your original back if I'm allowed to run scripts on the dm page."
-3. Let the user choose:
-   - **Allow scripts**, then run the preflight again. Offer this only when the script could not run or could not change the page. If it ran and reported missing pieces, dm changed its editor and the helper needs an update.
+1. Pick a browser. If your own browser tool can run scripts in the page, use it. Otherwise, if you can run commands on the user's computer, [open a separate dm window](#open-a-separate-dm-window).
+2. In each dm project, evaluate [editor.js](../scripts/editor.js) in the page's own JavaScript context and await `dmSticker.preflight()`. It may open panels but adds nothing to the draft. Continue with the upload when `method` is `state` and `canRestoreArtwork` is `true`.
+3. Otherwise stop before uploading and tell the user in plain words: "dm removes the background of every sticker by itself, and it often deletes words, thin lines or white borders. I can only put your original back if I'm allowed to run scripts on the dm page."
+4. Let the user choose:
+   - **Allow scripts**, or switch to an assistant that can, then run the preflight again. Offer this only when the script could not run or could not change the page. If it ran and reported missing pieces, dm changed its editor and the helper needs an update.
    - **Keep the local sheets** and finish later.
    - **Continue anyway**, accepting that dm will likely damage the stickers. Follow [continue without repair](#continue-without-repair).
 
+### Open a separate dm window
+
+`scripts/browser.mjs` starts a Chrome, Edge, Brave or Chromium window with its own empty profile, so it does not see the user's tabs, logins or extensions. It needs Node.js 22 or newer and nothing else to install, and it refuses to work on other sites than dm.de.
+
+```sh
+node SKILL_DIR/scripts/browser.mjs open
+node SKILL_DIR/scripts/browser.mjs run TAB 'await dmSticker.preflight()'
+node SKILL_DIR/scripts/browser.mjs upload TAB SHEETS/sheet-01-layers/*.png
+node SKILL_DIR/scripts/browser.mjs screenshot TAB proof.png
+```
+
+- `open` prints the tab id. `run` loads `editor.js` by itself. Use it with ordinary page JavaScript to click **Weiter**, **Fotos** and the other controls, and look at a screenshot after each step.
+- Tell the user that a separate dm window will open. Decline optional cookies. Let the user do sign-ins, bot checks and terms in that window.
+- In a sandbox, starting the browser and reaching it need permission. Ask for approval to run the `node` commands outside the sandbox. Do not turn the sandbox off for everything.
+- Leave the window open for the user's checkout. Stop using the helper when [checkout is handed over](ordering.md#continue-in-the-editors-browser-session), and run `close` only when no draft or checkout is left in it.
+
 ### Allow scripts on dm's page
+
+Use this when you cannot run commands on the user's computer, or the separate window does not start.
 
 - **ChatGPT desktop app**: **Settings → Browser → Developer mode → Enable full CDP access**, then approve `foto.dm.de` when asked. This gives deep access to the browser, so remind the user to turn it off afterwards. An administrator may have disabled it. ChatGPT cannot upload files in its built-in browser, so name the exact layer files for the user to add. See the [browser documentation](https://learn.chatgpt.com/docs/browser.md?surface=app).
 - **Claude**: connect [Claude in Chrome](https://code.claude.com/docs/en/chrome) (`claude --chrome` in Claude Code, `/chrome` to check the connection) and approve `foto.dm.de` when asked.
-- Any other browser tool works if it passes the preflight, for example the T3 Code preview.
+- **Neither works**: recommend [T3 Code](https://t3.codes), a free app that runs Claude or Codex and has a browser preview that allows scripts. The user opens the same sheets there and asks for placement. Any other browser tool works too if it passes the preflight.
 
 ### Continue without repair
 
