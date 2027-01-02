@@ -58,6 +58,9 @@ window.dmSticker = (() => {
     'button[title="Cliparts (Sticker) finden"]',
   ];
   const uploadInput = "input[type=file]";
+  const uploadTip = "cw-callout button";
+  const previewButton = 'button[title="Überprüfe Deine Gestaltung in der Druckvorschau."]';
+  const previewImage = 'img[alt="Vorschau des Projekts."]';
   const frameControl = '[title="Leere Fotofläche hinzufügen"], [aria-label="Leere Fotofläche hinzufügen"]';
   const thumbnail = filename => [...document.querySelectorAll("[role=option] img")]
     .reverse().find(image => image.alt.endsWith(` ${filename}.`));
@@ -142,6 +145,25 @@ window.dmSticker = (() => {
   }
 
   return {
+    declineCookies,
+
+    async continueToEditor() {
+      const button = await waitFor(() => {
+        declineCookies();
+        return /projectId=/.test(location.hash) &&
+          [...document.querySelectorAll("button, a")].find(element => element.textContent.trim() === "Weiter");
+      }, "Weiter button", 45000);
+      // Answer before the page navigates away.
+      setTimeout(() => button.click());
+    },
+
+    async waitUntilReady() {
+      await waitFor(() => {
+        declineCookies();
+        return page() && document.querySelector(photosButton);
+      }, "dm's editor", 60000);
+    },
+
     async preflight() {
       const { editor, missing: stateMissing } = await inspectEditorState();
       await openPhotosPanel();
@@ -193,6 +215,19 @@ window.dmSticker = (() => {
         artworkVerified: false,
         artworkChecks: filenames.map(filename => ({ filename, status: "not-checked" })),
       };
+    },
+
+    async openPreview() {
+      declineCookies();
+      document.querySelector(uploadTip)?.click();
+      required(document.querySelector(previewButton), "Vorschau button").click();
+      await waitFor(() => {
+        declineCookies();
+        const preview = document.querySelector("cw-preview");
+        const image = preview?.querySelector(previewImage);
+        return image?.complete && image.naturalWidth > 0 && !preview.textContent.includes("wird geladen");
+      }, "dm's Vorschau", 60000);
+      await waitForEditor();
     },
 
     compareArtwork(upload, placed) {
@@ -397,6 +432,12 @@ window.dmSticker = (() => {
       };
     },
   };
+
+  function declineCookies() {
+    const banner = document.querySelector("#usercentrics-root")?.shadowRoot;
+    [...banner?.querySelectorAll("button") ?? []]
+      .find(button => button.textContent.includes("Nur technisch notwendige"))?.click();
+  }
 
   function checkBlankSheet(filenames) {
     if (required(page(), "product page").querySelector(".sg-cw-select-photo-itembox")) {
