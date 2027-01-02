@@ -41,6 +41,10 @@ SOLID_ALPHA = 128
 EDGE_WIDTH = 2
 EDGE_WHITE_MIN = 235
 SOLID_BACKGROUND_SHARE = 0.99
+SPECK_MAX_SPREAD = 16
+SPECK_MIN_PIXELS = 16
+SPECK_IMAGE_DIVISOR = 25000
+SPECK_MIN_DISTANCE = 3
 
 
 def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
@@ -50,6 +54,28 @@ def haze_mask(alpha, max_alpha=HAZE_MAX_ALPHA):
     faint = (alpha > 0) & ~visible
     haze = faint & ~ndi.binary_dilation(visible, structure=STRUCTURE)
     return haze & ~soft_artwork(alpha, alpha >= SOLID_ALPHA, faint)
+
+
+def gray_speck_mask(arr):
+    alpha = arr[:, :, 3]
+    labels, count, _ = components(alpha > 0)
+    specks = np.zeros(count + 1, dtype=bool)
+    if not (alpha >= SOLID_ALPHA).any():
+        return specks[labels]
+    limit = max(SPECK_MIN_PIXELS, alpha.size // SPECK_IMAGE_DIVISOR)
+    visible = np.bincount(labels[alpha > HAZE_MAX_ALPHA], minlength=count + 1)
+    strongest = np.zeros(count + 1, dtype=np.uint8)
+    np.maximum.at(strongest, labels.ravel(), alpha.ravel())
+    specks = (visible > 0) & (visible <= limit) & (strongest < SOLID_ALPHA)
+    specks[0] = False
+    weight = np.maximum(np.bincount(labels.ravel(), weights=alpha.ravel()), 1)
+    colours = np.array([np.bincount(labels.ravel(), weights=(arr[:, :, channel].astype(float) * alpha).ravel()) / weight
+                        for channel in range(3)])
+    specks &= np.ptp(colours, axis=0) <= SPECK_MAX_SPREAD
+    artwork = (alpha > HAZE_MAX_ALPHA) & ~specks[labels]
+    beside_artwork = ndi.distance_transform_edt(~artwork) < SPECK_MIN_DISTANCE
+    specks[np.unique(labels[beside_artwork])] = False
+    return specks[labels]
 
 
 def has_solid_background(alpha):
@@ -182,6 +208,9 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
     if mode == 'dm-ready':
         removed |= haze_mask(alpha)
     result[removed, 3] = 0
+    specks = gray_speck_mask(result) if mode == 'dm-ready' else np.zeros(alpha.shape, dtype=bool)
+    removed |= specks
+    result[specks, 3] = 0
     repaired = np.zeros(alpha.shape, dtype=bool)
     trimmed = np.zeros(alpha.shape, dtype=bool)
     if mode in ('print-safe', 'white-rim'):
@@ -223,7 +252,7 @@ def clean(image, mode, near_alpha=3, max_component_pixels=16, min_distance=3, wh
         result[trimmed, 3] = np.rint(alpha[trimmed] * coverage).astype(np.uint8)
     result[result[:, :, 3] == 0, :3] = 255
     changed = np.any(before != result, axis=2)
-    return Image.fromarray(result), {'modified_pixels': int(changed.sum()), 'modified_regions': region_summary(changed), 'removed_noise_pixels': int(removed.sum()), 'repaired_edge_pixels': int(repaired.sum()), 'trimmed_fringe_pixels': int(trimmed.sum()), 'visible_pixels_changed': int(np.count_nonzero(changed & (alpha > 0))), 'opaque_pixels_changed': int(np.count_nonzero(changed & (alpha == 255)))}
+    return Image.fromarray(result), {'modified_pixels': int(changed.sum()), 'modified_regions': region_summary(changed), 'removed_noise_pixels': int(removed.sum()), 'removed_gray_specks': region_summary(specks), 'repaired_edge_pixels': int(repaired.sum()), 'trimmed_fringe_pixels': int(trimmed.sum()), 'visible_pixels_changed': int(np.count_nonzero(changed & (alpha > 0))), 'opaque_pixels_changed': int(np.count_nonzero(changed & (alpha == 255)))}
 
 
 def write_previews(before, after, directory):
@@ -317,6 +346,8 @@ def main():
                 changes = {'modified_pixels': 0, 'modified_regions': {'count': 0, 'regions': [], 'truncated': False}}
             else:
                 after, changes = clean(before, args.mode, args.near_alpha, args.max_component_pixels, args.min_distance, args.white_min, args.white_spread)
+                if changes['removed_gray_specks']['count']:
+                    print(f"{path}: removed {changes['removed_gray_specks']['count']} faint gray specks. Compare difference.png with the source.")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 options = {'icc_profile': profile}
                 if dpi: options['dpi'] = dpi
