@@ -113,7 +113,7 @@ class BrowserTest(unittest.TestCase):
         arguments = ("place", str(layers), str(picture), "--allow-rectangles", "b.png")
         waiting = self.value(*arguments)
         self.assertFalse(waiting["placed"])
-        self.assertIn("store", waiting["next"][0])
+        self.assertIn("store", waiting["tellUser"])
         self.value("run", waiting["tab"], "localStorage.store = 1; "
                    "setTimeout(() => { location.href = '/onsite/editor.html#/edit;projectId=12ab-34cd;'; }); 1")
         while "/onsite/editor.html" not in self.value("tabs")[0]["url"]:
@@ -121,7 +121,7 @@ class BrowserTest(unittest.TestCase):
         result = self.value(*arguments)
         self.assertEqual(result["tab"], waiting["tab"])
         self.assertTrue(result["placed"])
-        self.assertTrue(any("ordering.md" in step for step in result["next"]))
+        self.assertTrue(any("In den Warenkorb" in step for step in result["tellUser"]))
         self.assertEqual(len(result["problems"]), 2)
         self.assertIn("b.png: solid-background", result["problems"])
         self.assertTrue(picture.read_bytes().startswith(b"\x89PNG"))

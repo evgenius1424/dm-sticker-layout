@@ -17,15 +17,21 @@ const START_TIMEOUT_MS = 20000;
 const LOAD_TIMEOUT_MS = 45000;
 const COMMAND_TIMEOUT_MS = 120000;
 const CLOSE_TIMEOUT_MS = 10000;
-const CHOOSE_STORE = [
-  "Ask the user to choose their dm store in the open dm window and confirm with Übernehmen. dm remembers it for the next sheets.",
-  "Then run the same place command again. It continues in that window.",
-];
-const NEXT_STEPS = [
-  "Compare the saved picture with the sheet preview from compose.py. Every sticker must be complete.",
-  "Tell the user everything listed in problems and every sticker that was restored.",
-  "Tell the user that the sheet is waiting in the open dm window, and give them the steps to finish from references/ordering.md.",
-];
+const CHOOSE_STORE = {
+  next: "Send tellUser to the user in their language. After they answer, run the same place command again. It continues in that window.",
+  tellUser: "A separate dm window is open and asks for your store. Please choose it there and click Übernehmen, then tell me. dm remembers it for the next sheets.",
+};
+const SHEET_READY = {
+  next: "Compare the saved picture with the sheet preview from compose.py. Report everything in problems. Once all sheets are placed, end your answer with tellUser in the user's language, also when this was only a test.",
+  tellUser: [
+    "Your sheet is waiting in the separate dm window. Keep that window open, because the draft exists only there. To order:",
+    "1. Check the picture and click In den Warenkorb. With several sheets, do this in every tab.",
+    "2. In Warenkorb, set the number of copies under Menge.",
+    "3. Click Zur Kasse and sign in or register.",
+    "4. Check the store, the total and that it still says Express, then order and pay.",
+    "5. Use the code from dm's confirmation at the photo station in the store.",
+  ],
+};
 const BLANK_DRAFT = "!document.querySelector('.sg-cw-select-photo-itembox, cw-preview')";
 const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Node 22 or newer and Chrome, Edge, Brave or Chromium.
 
@@ -64,7 +70,7 @@ async function place(folder, output, option, names = "") {
       await loadEditorScript(send);
       await evaluate(send, "await dmSticker.continueToEditor()");
     }
-    if (await waitForEditorOrStore(send) === STORE_PAGE) return { tab, placed: false, problems: ["dm asks for a store first."], next: CHOOSE_STORE };
+    if (await waitForEditorOrStore(send) === STORE_PAGE) return { tab, placed: false, problems: ["dm asks for a store first."], ...CHOOSE_STORE };
     await evaluate(send, "await dmSticker.waitUntilReady()");
     const { method, canRestoreArtwork, stateMissing } = await evaluate(send, "await dmSticker.preflight()");
     if (method !== "state" || !canRestoreArtwork) {
@@ -73,7 +79,7 @@ async function place(folder, output, option, names = "") {
     await uploadFiles(send, layers);
     const sheet = await evaluate(send, `await dmSticker.placeSheet(${JSON.stringify(filenames)}, ${JSON.stringify({ method, allowRectangles })})`);
     await evaluate(send, "await dmSticker.openPreview()");
-    return { tab, placed: true, problems: sheetProblems(sheet), artworkChecks: sheet.artworkChecks, ...await capture(send, output), next: NEXT_STEPS };
+    return { tab, placed: true, problems: sheetProblems(sheet), artworkChecks: sheet.artworkChecks, ...await capture(send, output), ...SHEET_READY };
   });
 }
 
