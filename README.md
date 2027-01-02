@@ -28,7 +28,7 @@ There is no dragging, resizing or rotating, and no printer or cutting machine to
 
 - **It fits more onto each sheet.** Stickers are packed by their real shape, not as rectangles. You choose the size or the number of sheets, and anything that does not fit is reported.
 - **It fills in dm's editor for you.** In our test, five stickers were uploaded and placed in about two seconds. Dragging them by script took eleven.
-- **It protects your artwork.** dm runs its own background removal on every sticker, which can delete words and fine details. The skill compares the result with your file and puts your original back when something is lost.
+- **It protects your artwork.** dm runs its own background removal on every sticker, which can delete words and fine details. The skill puts your original back on every sticker and tells you what dm had damaged.
 - **It finds the pixels you can't see.** Faint specks and gray fringes that look fine on screen can show up in print. They are cleaned before upload, and your originals stay untouched.
 - **You stay in control of the order.** The assistant stops before the purchase. You review the basket, pay and get your pickup code directly from dm.
 

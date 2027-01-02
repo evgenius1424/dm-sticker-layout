@@ -5,10 +5,10 @@
 1. Open a fresh Express project per distinct sheet from the [Express configurator](https://foto.dm.de/onsite/freiform-sticker-konfigurator.html) → **Weiter**. Use a desktop-width viewport. Verify any store prompt against the requested branch. For multiple sheets, keep one tab per project and overlap uploads and placement when the tabs show distinct project IDs. Verify previews individually and add to the shared basket serially.
 2. Pass the [browser access check](#browser-access) in that project before uploading.
 3. Open **Fotos**, then upload the sheet’s entire `*-layers` folder in one file-input action. Pass the individual PNG paths to `.panel-toolbar-button.ed-cw-file-select input[type=file]` when several inputs are present. Dismiss an upload tip if it blocks the editor.
-4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"], { method: "state" })` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, restores the crop after dm's background removal, and waits for the cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
+4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"], { method: "state" })` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, puts every upload back after dm's background removal, restores the crop, and waits for the new cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
    - If placement times out or throws, inspect the existing thumbnails and frames before retrying. Reuse an empty draft when safe. If a partial placement needs a fresh draft, run the preflight again.
-   - Check `artworkVerified` and `artworkChecks`. The helper compares dm's image of every motif with its upload and puts the original back when dm changed it. See [check the artwork dm shows](#check-the-artwork-dm-shows).
-5. Check the returned frame and contour counts, then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. [Compare it with the uploaded layers at the same scale](#compare-vorschau-at-the-same-scale) and follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Continue to the [basket flow](ordering.md) only if the user asked for an order.
+   - Check `artworkVerified` and `artworkChecks`. Every motif should be `original` or `restored`. See [check the artwork dm shows](#check-the-artwork-dm-shows).
+5. Check the returned frame and contour counts. Extra contours usually mean a stray pixel or detached lettering. In a draft test, dm did not cut inside a transparent hole. If `cutsUpdated` is `false`, dm did not redraw the cut lines in time, or they did not change. Reload the draft and check that they follow the uploaded artwork. Then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. [Compare it with the uploaded layers at the same scale](#compare-vorschau-at-the-same-scale) and follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Continue to the [basket flow](ordering.md) only if the user asked for an order.
 
 ## Browser access
 
@@ -31,7 +31,7 @@ dm removes the background of every placed photo and often deletes words, thin li
 
 Use this only after the user accepted the risk.
 
-1. If the script runs, call `dmSticker.placeSheet(filenames, { artwork: "cutout" })`. Otherwise use [accessibility placement](#accessibility-placement).
+1. If the preflight returned `state` or `pointer` as `method`, call `dmSticker.placeSheet(filenames, { artwork: "cutout" })`. It uses the direct route and falls back to dragging the frames. If the preflight returned `accessibility`, the script cannot run, or dragging fails, use [accessibility placement](#accessibility-placement) in a blank project.
 2. Compare every motif with its upload in **Vorschau**, letter by letter, and list everything dm removed or added.
 3. Add the sheet to the basket only when the user asked for an order and accepts the listed damage.
 
@@ -86,20 +86,22 @@ Report each sticker's `status` and name what changed (lost words, fine lines, wh
 
 When artwork is `damaged`, dm's background removal is the cause and the user's files are fine, so do not edit or re-export them. Place the same files again with `placeSheet` in a fresh project. With exported images alone, explain the damage and the fix, but do not call the sheet ready to print.
 
-dm replaces every placed photo with its own cutout, which can delete lettering, fine details or the white border. `dmSticker.placeSheet(filenames)` compares each cutout with its upload, restores the uploaded photo when they differ, and waits for the new cut contours. Report each `artworkChecks` status to the user.
+dm replaces every placed photo with its own cutout, which can delete lettering, fine details or the white border. `dmSticker.placeSheet(filenames)` compares each cutout with its upload to report the damage, restores every uploaded photo, and waits for the new cut contours. Report each `artworkChecks` status to the user.
 
 | Status | Meaning | Next step |
 | --- | --- | --- |
-| `intact` | No material pixel changes detected. | Inspect **Vorschau**. |
+| `intact` | dm's cutout was kept because it matches the upload. Only with `{ artwork: "auto" }` or `{ artwork: "cutout" }`. | Inspect **Vorschau**. |
 | `restored` | dm damaged the motif and the upload was put back. `lostArtworkPercent`, `lostBorderPercent`, `addedPixels` and `changedPixels` describe the damage. | Say what was repaired, then inspect **Vorschau**. |
-| `original` | The upload was kept because you passed `{ artwork: "original" }`. | Inspect **Vorschau**. |
-| `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Do not order. Tell the user the background has to be removed in a working copy, then clean it and place it again. Only if the user confirms that the sticker is meant to be that rectangle, place it again with `{ artwork: "original" }`. |
+| `original` | The upload was put back and no damage was found in dm's cutout. A `reason` means that the two could not be compared, so the solid-background check did not run. | Inspect **Vorschau**. With a `reason`, also confirm that the cleaner reported no solid background. |
+| `solid-background` | The upload fills its whole rectangle, so dm's cutout was kept in case the rectangle is a leftover background. | Do not order. Tell the user the background has to be removed in a working copy, then clean it and place it again. Only if the user confirms that the sticker is meant to be that rectangle, place it again with `{ allowRectangles: ["that-file.png"] }`. |
 | `damaged` | dm changed the motif and nothing was restored, because you passed `{ artwork: "cutout" }`. | Place it again in a fresh project with the default. |
 | `not-checked` | The images could not be compared. The pointer and accessibility routes never compare them. | Compare every letter and detail with the upload in **Vorschau**. |
 
 - Do not add the sheet to the basket while `artworkVerified` is `false`, unless you compared every affected motif in **Vorschau** yourself and the user accepted any damage you found.
-- If the helper throws because dm no longer offers the original or kept its cutout, do not use that draft. Continue with the recovery steps below.
-- A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering far from its motif can get its own contour.
+- If the helper throws because it cannot keep the original, nothing was placed. Give the user the same [choice](#browser-access) as after a failed preflight, including to continue without repair.
+- If it throws because dm kept its cutout, do not use that draft. Continue with the recovery steps below.
+- Keep the default for files that passed the artwork check. `{ artwork: "auto" }` keeps dm's cutout where it matches the upload, which helps to test whether dm improved. `{ artwork: "cutout" }` always keeps it. Never use either to get rid of a leftover background.
+- A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering can get its own contour even when the local preview shows one. In a draft test this happened with letters about 9 mm from the motif.
 
 ## Compare Vorschau at the same scale
 

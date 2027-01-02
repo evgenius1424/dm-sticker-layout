@@ -6,6 +6,9 @@ window.dmSticker = (() => {
   const COLOR_TOLERANCE = 40;
   const PIXEL_TOLERANCE = 16;
   const SOLID_BACKGROUND_SHARE = 0.99;
+  const CUT_UPDATE_TIMEOUT_MS = 8000;
+  const STABLE_CUT_CHECKS = 4;
+  const WITHOUT_REPAIR = "Warn the user that dm may damage the stickers. If they accept, pass artwork cutout.";
 
   const page = () => document.querySelector("svg.product-svg");
 
@@ -154,7 +157,9 @@ window.dmSticker = (() => {
       photo.click();
     },
 
-    async placeSheet(filenames, { method = "auto", artwork = "auto", fast = true } = {}) {
+    async placeSheet(filenames, {
+      method = "auto", artwork = "original", allowRectangles = [], fast = true,
+    } = {}) {
       if (!["auto", "state", "pointer"].includes(method)) {
         throw new Error("Choose method auto, state or pointer.");
       }
@@ -162,7 +167,10 @@ window.dmSticker = (() => {
         throw new Error("Choose artwork auto, cutout or original.");
       }
       if (artwork === "original" && method === "pointer") {
-        throw new Error("Original artwork needs the state method.");
+        throw new Error(`The pointer method cannot keep the original artwork. ${WITHOUT_REPAIR}`);
+      }
+      if (!Array.isArray(allowRectangles) || allowRectangles.some(filename => !filenames.includes(filename))) {
+        throw new Error("Pass allowRectangles as a list of filenames from this sheet.");
       }
       checkBlankSheet(filenames);
       let fallbackReason;
@@ -171,10 +179,11 @@ window.dmSticker = (() => {
         try {
           editor = await findEditorState();
         } catch (error) {
-          if (method === "state" || artwork === "original") throw error;
+          if (artwork === "original") throw new Error(`${error.message}. Nothing was placed. ${WITHOUT_REPAIR}`);
+          if (method === "state") throw error;
           fallbackReason = error.message;
         }
-        if (editor) return placeWithState(editor, filenames, artwork);
+        if (editor) return placeWithState(editor, filenames, artwork, allowRectangles);
       }
       const result = await this.placeSheetWithPointer(filenames, { fast });
       return {
@@ -489,10 +498,10 @@ window.dmSticker = (() => {
     await waitFor(() => document.querySelector(uploadInput), "photo upload input", 3000).catch(() => {});
   }
 
-  async function placeWithState(editor, filenames, artwork) {
+  async function placeWithState(editor, filenames, artwork, allowRectangles) {
     const cutouts = editor.service.smitService;
     if (artwork === "original" && typeof cutouts?.restoreBackgroundOfImage !== "function") {
-      throw new Error("dm's editor no longer offers the original artwork. Nothing was placed.");
+      throw new Error(`dm's editor no longer offers the original artwork. Nothing was placed. ${WITHOUT_REPAIR}`);
     }
     const started = performance.now();
     const handles = await Promise.all(filenames.map(filename => waitFor(
@@ -504,14 +513,11 @@ window.dmSticker = (() => {
       const frames = handles.map(() => addFullBleedFrame(editor));
       await Promise.all(frames.map((frame, index) => editor.service.changeFileHandleForImageItemBox(
         editor.sheet, editor.pageInfo, handles[index], frame)));
-      if (artwork === "original") {
-        await Promise.all(frames.map(frame => cutouts.restoreBackgroundOfImage(frame)));
-        requireOriginals(frames, handles);
-      }
       frames.forEach(showWholePhoto);
       return frames;
     });
-    const artworkChecks = await checkArtwork(editor, handles, items, filenames, artwork);
+    const { checks: artworkChecks, cutsUpdated } = await checkArtwork(
+      editor, handles, items, filenames, artwork, allowRectangles);
     const placedAt = performance.now();
     await waitFor(() => countCuts() >= filenames.length, "dm cut contours", 15000);
     const artworks = sheetArtworks(page());
@@ -527,6 +533,7 @@ window.dmSticker = (() => {
       artworkChecks,
       expectedContours: filenames.length,
       contourCountMatches: contours === filenames.length,
+      cutsUpdated,
       uploadWaitMs: Math.round(uploadedAt - started),
       placeMs: Math.round(placedAt - uploadedAt),
       contourWaitMs: Math.round(performance.now() - placedAt),
@@ -534,21 +541,22 @@ window.dmSticker = (() => {
     };
   }
 
-  async function checkArtwork(editor, handles, frames, filenames, artwork) {
+  async function checkArtwork(editor, handles, frames, filenames, artwork, allowRectangles) {
     await waitFor(() => countCuts() >= frames.length, "dm cutout contours", 8000).catch(() => {});
     const checks = await Promise.all(frames.map(async (frame, index) => {
       const filename = filenames[index];
       if (frame.fileHandle === handles[index]) return { filename, status: "original" };
       try {
         const { solidBackground, damaged, ...changes } = await compareWithUpload(handles[index], frame);
-        const status = solidBackground ? "solid-background" : damaged ? "damaged" : "intact";
+        const status = solidBackground && !allowRectangles.includes(filename) ? "solid-background" : damaged ? "damaged" : "intact";
         return { filename, status, ...changes };
       } catch (error) {
         return { filename, status: "not-checked", reason: error.message };
       }
     }));
-    const damaged = checks.flatMap((check, index) => check.status === "damaged" ? [index] : []);
-    if (artwork !== "auto" || !damaged.length) return checks;
+    const replaced = { auto: ["damaged"], original: ["damaged", "intact", "not-checked"], cutout: [] }[artwork];
+    const restored = checks.flatMap((check, index) => replaced.includes(check.status) ? [index] : []);
+    if (!restored.length) return { checks, cutsUpdated: true };
 
     const cutouts = editor.service.smitService;
     if (typeof cutouts?.restoreBackgroundOfImage !== "function") {
@@ -556,13 +564,14 @@ window.dmSticker = (() => {
     }
     const previousCuts = cutShapes();
     await editor.zone.run(async () => {
-      await Promise.all(damaged.map(index => cutouts.restoreBackgroundOfImage(frames[index])));
-      damaged.forEach(index => showWholePhoto(frames[index]));
+      await Promise.all(restored.map(index => cutouts.restoreBackgroundOfImage(frames[index])));
+      restored.forEach(index => showWholePhoto(frames[index]));
     });
-    requireOriginals(damaged.map(index => frames[index]), damaged.map(index => handles[index]));
-    for (const index of damaged) checks[index].status = "restored";
-    await waitForNewCuts(previousCuts);
-    return checks;
+    requireOriginals(restored.map(index => frames[index]), restored.map(index => handles[index]));
+    for (const index of restored) {
+      checks[index].status = checks[index].status === "damaged" ? "restored" : "original";
+    }
+    return { checks, cutsUpdated: await waitForNewCuts(previousCuts) };
   }
 
   function requireOriginals(frames, handles) {
@@ -592,12 +601,13 @@ window.dmSticker = (() => {
 
   async function waitForNewCuts(previous) {
     let last = previous;
-    await waitFor(() => {
+    let stable = 0;
+    return waitFor(() => {
       const current = cutShapes();
-      const settled = current && current !== previous && current === last;
+      stable = current === last ? stable + 1 : 0;
       last = current;
-      return settled;
-    }, "updated cut contours", 15000);
+      return current && current !== previous && stable >= STABLE_CUT_CHECKS;
+    }, "updated cut contours", CUT_UPDATE_TIMEOUT_MS).catch(() => false);
   }
 
   function imageUrl(image) {
