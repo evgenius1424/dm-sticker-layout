@@ -8,7 +8,7 @@
 4. Run `dmSticker.placeSheet(["exact-first.png", "exact-second.png"], { method: "state" })` using the uploaded basenames. It waits for the uploads, sets every frame to the full bleed through dm's editor state, puts every upload back after dm's background removal, restores the crop, and waits for the new cut contours. No dragging, zooming or rotating is needed because each layer already holds its motif at the packed position and angle.
    - If placement times out or throws, inspect the existing thumbnails and frames before retrying. Reuse an empty draft when safe. If a partial placement needs a fresh draft, run the preflight again.
    - Check `artworkVerified` and `artworkChecks`. Every motif should be `original` or `restored`. See [check the artwork dm shows](#check-the-artwork-dm-shows).
-5. Check the returned frame and contour counts. Extra contours usually mean a stray pixel, a hole or detached lettering. If `cutsUpdated` is `false`, dm did not redraw the cut lines in time, or they did not change. Reload the draft and check that they follow the uploaded artwork. Then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. [Compare it with the uploaded layers at the same scale](#compare-vorschau-at-the-same-scale) and follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Continue to the [basket flow](ordering.md) only if the user asked for an order.
+5. Check the returned frame and contour counts. Extra contours usually mean a stray pixel or detached lettering. In a draft test, dm did not cut inside a transparent hole. If `cutsUpdated` is `false`, dm did not redraw the cut lines in time, or they did not change. Reload the draft and check that they follow the uploaded artwork. Then inspect dm’s **Vorschau**. Each motif needs a complete, separate magenta contour inside trim and every letter must be readable. [Compare it with the uploaded layers at the same scale](#compare-vorschau-at-the-same-scale) and follow [cutout recovery](#recover-artwork-changed-by-dm) when they differ. Check cut spacing and trim clearance with `dmSticker.measureCuts()`. Continue to the [basket flow](ordering.md) only if the user asked for an order.
 
 ## Browser access
 
@@ -101,7 +101,7 @@ dm replaces every placed photo with its own cutout, which can delete lettering, 
 - If the helper throws because it cannot keep the original, nothing was placed. Give the user the same [choice](#browser-access) as after a failed preflight, including to continue without repair.
 - If it throws because dm kept its cutout, do not use that draft. Continue with the recovery steps below.
 - Keep the default for files that passed the artwork check. `{ artwork: "auto" }` keeps dm's cutout where it matches the upload, which helps to test whether dm improved. `{ artwork: "cutout" }` always keeps it. Never use either to get rid of a leftover background.
-- A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering far from its motif can get its own contour.
+- A restored motif keeps every leftover pixel, so use only layers that passed the artwork check. Its contour runs about 2 mm outside the white border. Detached lettering can get its own contour even when the local preview shows one. In a draft test this happened with letters about 9 mm from the motif.
 
 ## Compare Vorschau at the same scale
 
