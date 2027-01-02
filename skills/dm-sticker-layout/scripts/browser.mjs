@@ -35,7 +35,11 @@ async function open(url = START_URL) {
   if (!isDmPage(url)) throw new Error("Only dm.de pages can be opened.");
   if (!await isRunning()) await launch();
   const tab = await request(`/json/new?${encodeURIComponent(url)}`, "PUT");
-  await withSocket(tab.webSocketDebuggerUrl, send => waitUntilLoaded(send));
+  const blank = (await pages()).filter(page => page.url === "about:blank" && page.id !== tab.id);
+  await withSocket(tab.webSocketDebuggerUrl, async send => {
+    for (const { id } of blank) await send("Target.closeTarget", { targetId: id });
+    await waitUntilLoaded(send);
+  });
   return { tab: tab.id, url };
 }
 
@@ -94,7 +98,7 @@ async function launch() {
   ], { detached: true, stdio: "ignore" });
   let failure;
   browser.on("error", error => { failure = error; });
-  browser.on("exit", code => { failure ||= new Error(`The browser closed with code ${code}.`); });
+  browser.on("exit", (code, signal) => { failure ||= new Error(`The browser closed with ${signal || `code ${code}`}.`); });
   browser.unref();
   const deadline = Date.now() + START_TIMEOUT_MS;
   while (!await isRunning()) {

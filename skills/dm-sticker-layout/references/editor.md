@@ -34,8 +34,9 @@ node SKILL_DIR/scripts/browser.mjs screenshot TAB proof.png
 ```
 
 - `open` prints the tab id. `run` loads `editor.js` by itself. Use it with ordinary page JavaScript to click **Weiter**, **Fotos** and the other controls, and look at a screenshot after each step.
-- Tell the user that a separate dm window will open. Decline optional cookies. Let the user do sign-ins, bot checks and terms in that window.
-- In a sandbox, starting the browser and reaching it need permission. Ask for approval to run the `node` commands outside the sandbox. Do not turn the sandbox off for everything.
+- Tell the user that a separate dm window will open. Decline optional cookies. The cookie banner is inside the shadow root of `#usercentrics-root`, so ordinary page queries miss it.
+- After **Weiter**, dm asks for a store. Ask the user which one if they have not named it. Let the user do sign-ins, bot checks and terms in that window.
+- A sandbox can block the helper. In a test, Codex's `workspace-write` sandbox stopped both the browser and the connection to it. Ask for approval to run the `node` commands outside the sandbox. If you cannot ask, tell the user to start Codex with `codex --sandbox workspace-write --ask-for-approval on-request`. Do not turn the sandbox off for everything.
 - Leave the window open for the user's checkout. Stop using the helper when [checkout is handed over](ordering.md#continue-in-the-editors-browser-session), and run `close` only when no draft or checkout is left in it.
 
 ### Allow scripts on dm's page

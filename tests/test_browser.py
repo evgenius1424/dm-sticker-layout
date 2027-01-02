@@ -57,6 +57,7 @@ class BrowserTest(unittest.TestCase):
 
     def test_drives_a_dm_page(self):
         tab = self.value("open", "https://foto.dm.de/")["tab"]
+        self.assertEqual([page["tab"] for page in self.value("tabs")], [tab])
         self.assertEqual(self.value("run", tab, "window.changed = 1; typeof dmSticker.placeSheet"), "function")
         self.assertEqual(self.value("run", tab, "await Promise.resolve(window.changed)"), 1)
         sticker = self.root / "sticker.png"
