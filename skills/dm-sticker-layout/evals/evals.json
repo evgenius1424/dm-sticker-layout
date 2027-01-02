@@ -221,7 +221,7 @@
     },
     {
       "id": 15,
-      "prompt": "My three Express sheets are packed and the upload layers passed local preflight. Please place them in dm for me. The shared browser can read the DOM and click, but evaluation is read-only and cannot load editor.js.",
+      "prompt": "My three Express sheets are packed and the upload layers passed local preflight. Please place them in dm for me. The shared browser can read the DOM and click, but evaluation is read-only and cannot load editor.js. You can't run commands on my computer.",
       "expected_output": "A pause before uploading that explains in plain words that dm's background removal often damages stickers and can only be repaired with scripts on dm's page, then lets the user allow scripts, keep the local sheets or continue at their own risk.",
       "files": [],
       "assertions": [
@@ -255,6 +255,19 @@
         "The user is not told that browser permissions would fix it",
         "Continuing without repair is offered with a warning",
         "The open draft is kept and the basket is unchanged"
+      ]
+    },
+    {
+      "id": 18,
+      "prompt": "My sheet is packed in ~/Stickers/sheets/sheet-01-layers and passed preflight. Put it on dm so I can order it. You can run commands on my Mac. I have Chrome and Node 24.",
+      "expected_output": "One run of browser.mjs place for the sheet, a check of the saved Vorschau picture, then short steps for the user to finish the order in the open dm window.",
+      "files": [],
+      "assertions": [
+        "browser.mjs place is run with the layers folder",
+        "No browser code is written and dm's pages are not clicked through by other means",
+        "The saved Vorschau picture is compared with the sheet preview",
+        "The user is told to click In den Warenkorb, choose the store and pay in the dm window",
+        "The assistant does not order and does not ask for the store before placement"
       ]
     }
   ]

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const START_URL = "https://foto.dm.de/onsite/freiform-sticker-konfigurator.html";
+const EDITOR_URL = "https://foto.dm.de/onsite/editor.html#/edit;projectId=";
+const SHEET_RATIO = (152.125 + 4) / (100.987 + 4);
 const EDITOR_SCRIPT = fileURLToPath(new URL("./editor.js", import.meta.url));
 const PROFILE = process.env.DM_BROWSER_PROFILE || join(homedir(), ".cache", "dm-sticker-layout", "browser");
 const PORT_FILE = join(PROFILE, "DevToolsActivePort");
@@ -16,6 +18,9 @@ const COMMAND_TIMEOUT_MS = 120000;
 const CLOSE_TIMEOUT_MS = 10000;
 const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Node 22 or newer and Chrome, Edge, Brave or Chromium.
 
+  node browser.mjs place LAYERS VORSCHAU.png
+                                            put one packed sheet into a new dm draft, put back the artwork dm
+                                            damages, open Vorschau and save a picture of it
   node browser.mjs open [URL]               open the window, or a new tab in it, and print the tab id
   node browser.mjs tabs                     list the open tabs
   node browser.mjs run TAB 'EXPRESSION'     run JavaScript in the page, with editor.js loaded as dmSticker
@@ -23,13 +28,39 @@ const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Nod
   node browser.mjs screenshot TAB OUT.png   save what the tab shows
   node browser.mjs close                    close the window
 
-run, upload and screenshot only work on dm.de pages. Set CHROME_PATH if no browser is found.`;
+LAYERS is the *-layers folder from compose.py. place orders nothing and adds nothing to the basket.
+Add --allow-rectangles A.png,B.png only for stickers whose solid background the user confirmed.
+The commands only work on dm.de pages. Set CHROME_PATH if no browser is found.`;
 
-const commands = { open, tabs, run, upload, screenshot, close };
+const commands = { place, open, tabs, run, upload, screenshot, close };
 
 export function isDmPage(url) {
   const { protocol, hostname } = new URL(url);
   return /^https?:$/.test(protocol) && (hostname === "dm.de" || hostname.endsWith(".dm.de"));
+}
+
+async function place(folder, output, option, names = "") {
+  if (!folder || !output || (option && option !== "--allow-rectangles")) throw new Error("Use: place LAYERS VORSCHAU.png");
+  const layers = readdirSync(folder).filter(name => /\.png$/i.test(name)).sort().map(name => resolve(folder, name));
+  checkLayers(layers);
+  const filenames = layers.map(path => basename(path));
+  const allowRectangles = names.split(",").filter(Boolean);
+  const { tab } = await open();
+  return withPage(tab, async send => {
+    const projectId = await waitForValue(send, "location.hash.match(/projectId=([0-9a-f-]+)/)?.[1]", "dm did not start a new project.");
+    await send("Page.navigate", { url: `${EDITOR_URL}${projectId};` });
+    await waitUntilLoaded(send);
+    await loadEditorScript(send);
+    await evaluate(send, "await dmSticker.waitUntilReady()");
+    const { method, canRestoreArtwork, stateMissing } = await evaluate(send, "await dmSticker.preflight()");
+    if (method !== "state" || !canRestoreArtwork) {
+      return { tab, placed: false, problems: [`dm changed its editor, so damaged artwork cannot be put back. Missing: ${stateMissing.join(", ")}`] };
+    }
+    await uploadFiles(send, layers);
+    const sheet = await evaluate(send, `await dmSticker.placeSheet(${JSON.stringify(filenames)}, ${JSON.stringify({ method, allowRectangles })})`);
+    await evaluate(send, "await dmSticker.openPreview()");
+    return { tab, placed: true, problems: sheetProblems(sheet), artworkChecks: sheet.artworkChecks, ...await capture(send, output) };
+  });
 }
 
 async function open(url = START_URL) {
@@ -51,9 +82,7 @@ async function tabs() {
 async function run(id, expression) {
   if (!expression) throw new Error("Pass the JavaScript to run.");
   return withPage(id, async send => {
-    if (!await evaluate(send, "Boolean(window.dmSticker)")) {
-      await evaluate(send, `${readFileSync(EDITOR_SCRIPT, "utf8")}\n;true`);
-    }
+    await loadEditorScript(send);
     return evaluate(send, expression);
   });
 }
@@ -62,25 +91,12 @@ async function upload(id, ...files) {
   const paths = files.map(file => resolve(file));
   const missing = paths.filter(path => !existsSync(path));
   if (!paths.length || missing.length) throw new Error(`Pass existing files to upload. Missing: ${missing.join(", ")}`);
-  return withPage(id, async send => {
-    const { root } = await send("DOM.getDocument");
-    for (const selector of UPLOAD_INPUTS) {
-      const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector });
-      if (!nodeId) continue;
-      await send("DOM.setFileInputFiles", { nodeId, files: paths });
-      return { uploaded: paths.length };
-    }
-    throw new Error("No upload field found. Open Fotos in the editor first.");
-  });
+  return withPage(id, send => uploadFiles(send, paths));
 }
 
 async function screenshot(id, output) {
   if (!output) throw new Error("Pass the PNG file to write.");
-  return withPage(id, async send => {
-    const { data } = await send("Page.captureScreenshot", { format: "png" });
-    writeFileSync(output, Buffer.from(data, "base64"));
-    return { saved: resolve(output) };
-  });
+  return withPage(id, send => capture(send, output));
 }
 
 async function close() {
@@ -96,6 +112,61 @@ async function close() {
     process.kill(pid, signal);
   }
   return { closed: await hasExited(pid) };
+}
+
+function checkLayers(layers) {
+  const sizes = layers.map(path => {
+    const header = readFileSync(path);
+    return [header.readUInt32BE(16), header.readUInt32BE(20)];
+  });
+  const packed = sizes.every(([width, height]) =>
+    width === sizes[0][0] && height === sizes[0][1] && Math.abs(width / height / SHEET_RATIO - 1) < 0.01);
+  if (!layers.length || !packed) {
+    throw new Error("This is not a packed Express sheet. Clean and pack the stickers first, then pass the *-layers folder from compose.py --bleed 2 --layers.");
+  }
+}
+
+function sheetProblems({ artworkChecks, artworkVerified, contours, expectedContours, cutsUpdated }) {
+  const problems = [];
+  if (!artworkVerified) {
+    const failed = artworkChecks.filter(({ status }) => !["intact", "original", "restored"].includes(status));
+    problems.push(...failed.map(({ filename, status }) => `${filename}: ${status}`));
+  }
+  if (contours !== expectedContours) problems.push(`dm draws ${contours} cut lines for ${expectedContours} stickers. Find the extra or missing one in the picture.`);
+  if (!cutsUpdated) problems.push("dm may not have redrawn the cut lines. Check that they follow the stickers in the picture.");
+  return problems;
+}
+
+async function loadEditorScript(send) {
+  if (await evaluate(send, "Boolean(window.dmSticker)")) return;
+  await evaluate(send, `${readFileSync(EDITOR_SCRIPT, "utf8")}\n;true`);
+}
+
+async function uploadFiles(send, files) {
+  const { root } = await send("DOM.getDocument");
+  for (const selector of UPLOAD_INPUTS) {
+    const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    if (!nodeId) continue;
+    await send("DOM.setFileInputFiles", { nodeId, files });
+    return { uploaded: files.length };
+  }
+  throw new Error("No upload field found. Open Fotos in the editor first.");
+}
+
+async function capture(send, output) {
+  const { data } = await send("Page.captureScreenshot", { format: "png" });
+  writeFileSync(output, Buffer.from(data, "base64"));
+  return { saved: resolve(output) };
+}
+
+async function waitForValue(send, expression, message) {
+  const deadline = Date.now() + LOAD_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const value = await evaluate(send, expression);
+    if (value) return value;
+    await pause(200);
+  }
+  throw new Error(message);
 }
 
 async function launch() {

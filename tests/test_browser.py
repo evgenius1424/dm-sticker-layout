@@ -9,10 +9,37 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from PIL import Image
+
 SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / "scripts" / "browser.mjs"
 BROWSER = os.environ.get("CHROME_PATH")
 PAGE = b"""<!doctype html><title>dm</title><input type=file multiple>
 <script>document.querySelector("input").onchange = event => { window.names = [...event.target.files].map(f => f.name); }</script>"""
+CONFIGURATOR = b"""<!doctype html><script>setTimeout(() => { location.hash = "/start;projectId=12ab-34cd;"; }, 300)</script>"""
+EDITOR = """<!doctype html><div id="usercentrics-root"></div><input type=file multiple><script>%s</script><script>
+window.steps = [];
+const banner = document.querySelector("#usercentrics-root").attachShadow({ mode: "open" });
+banner.innerHTML = "<button>Alle akzeptieren</button><button>Nur technisch notwendige Cookies</button>";
+banner.querySelectorAll("button").forEach(button => button.onclick = () => { steps.push(button.textContent); banner.innerHTML = ""; });
+document.querySelector("input").onchange = event => { window.names = [...event.target.files].map(f => f.name); };
+setTimeout(() => document.body.insertAdjacentHTML("beforeend", `<svg class="product-svg"></svg>
+  <button title="Fotofläche hinzufügen und Fotos finden"></button>
+  <button title="Überprüfe Deine Gestaltung in der Druckvorschau." onclick="showPreview()"></button>
+  <button id="editorBuyButton" onclick="steps.push('basket')">In den Warenkorb</button>`), 300);
+function showPreview() {
+  steps.push("preview");
+  document.body.insertAdjacentHTML("beforeend", `<cw-preview>wird geladen</cw-preview>`);
+  setTimeout(() => { document.querySelector("cw-preview").innerHTML = `<img alt="Vorschau des Projekts."
+    src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>">`; }, 300);
+}
+dmSticker.preflight = async () => ({ method: location.hash.includes("12ab-34cd") ? "state" : "accessibility", canRestoreArtwork: true, stateMissing: [] });
+dmSticker.placeSheet = async (names, options) => {
+  steps.push(["place", names, window.names, options]);
+  return { artworkVerified: false, expectedContours: names.length, contours: names.length + 1, cutsUpdated: true,
+    artworkChecks: names.map((filename, index) => ({ filename, status: index ? "solid-background" : "restored" })) };
+};
+</script>""" % (SCRIPT.parent / "editor.js").read_text(encoding="utf-8")
+PAGES = {"/onsite/freiform-sticker-konfigurator.html": CONFIGURATOR, "/onsite/editor.html": EDITOR.encode()}
 
 
 class PageHandler(BaseHTTPRequestHandler):
@@ -28,9 +55,9 @@ class PageHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
-        self.wfile.write(PAGE)
+        self.wfile.write(PAGES.get(self.path, PAGE))
 
     def finish(self):
         super().finish()
@@ -73,11 +100,39 @@ class BrowserTest(unittest.TestCase):
         running = subprocess.run(["pgrep", "-f", f"user-data-dir={self.root / 'profile'}"], capture_output=True, text=True)
         self.assertEqual(running.stdout, "")
 
+    def test_places_a_sheet_and_opens_the_preview(self):
+        layers = self.layers((1561, 1050))
+        picture = self.root / "vorschau.png"
+        result = self.value("place", str(layers), str(picture), "--allow-rectangles", "b.png")
+        self.assertTrue(result["placed"])
+        self.assertEqual(len(result["problems"]), 2)
+        self.assertIn("b.png: solid-background", result["problems"])
+        self.assertTrue(picture.read_bytes().startswith(b"\x89PNG"))
+        names = ["a.png", "b.png"]
+        self.assertEqual(self.value("run", result["tab"], "steps"), [
+            "Nur technisch notwendige Cookies",
+            ["place", names, names, {"method": "state", "allowRectangles": ["b.png"]}],
+            "preview",
+        ])
+
+    def test_refuses_unpacked_artwork(self):
+        failed = self.call("place", str(self.layers((800, 800))), str(self.root / "vorschau.png"))
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn("Clean and pack", failed.stderr)
+        self.assertFalse((self.root / "profile").exists())
+
     def test_refuses_other_sites(self):
         for url in ("https://example.com/", "https://dm.de.example.com/", "file:///etc/hosts"):
             with self.subTest(url):
                 self.assertEqual(self.call("open", url).returncode, 1)
         self.assertFalse((self.root / "profile").exists())
+
+    def layers(self, size):
+        folder = self.root / "sheet-layers"
+        folder.mkdir()
+        for name in ("b.png", "a.png"):
+            Image.new("RGBA", size).save(folder / name)
+        return folder
 
     def value(self, *args):
         result = self.call(*args)
