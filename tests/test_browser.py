@@ -5,6 +5,7 @@ import ssl
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,7 +16,13 @@ SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "dm-sticker-layout" / 
 BROWSER = os.environ.get("CHROME_PATH")
 PAGE = b"""<!doctype html><title>dm</title><input type=file multiple>
 <script>document.querySelector("input").onchange = event => { window.names = [...event.target.files].map(f => f.name); }</script>"""
-CONFIGURATOR = b"""<!doctype html><script>setTimeout(() => { location.hash = "/start;projectId=12ab-34cd;"; }, 300)</script>"""
+CONFIGURATOR = b"""<!doctype html><script>setTimeout(() => {
+  location.hash = "/start;projectId=12ab-34cd;";
+  document.body.innerHTML = "<button>Weiter</button>";
+  document.querySelector("button").onclick = () => {
+    location.href = localStorage.store ? "/onsite/editor.html#/edit;projectId=12ab-34cd;" : "/checkout.html#/on-site?productID=7204";
+  };
+}, 300)</script>"""
 EDITOR = """<!doctype html><div id="usercentrics-root"></div><input type=file multiple><script>%s</script><script>
 window.steps = [];
 const banner = document.querySelector("#usercentrics-root").attachShadow({ mode: "open" });
@@ -103,7 +110,16 @@ class BrowserTest(unittest.TestCase):
     def test_places_a_sheet_and_opens_the_preview(self):
         layers = self.layers((1561, 1050))
         picture = self.root / "vorschau.png"
-        result = self.value("place", str(layers), str(picture), "--allow-rectangles", "b.png")
+        arguments = ("place", str(layers), str(picture), "--allow-rectangles", "b.png")
+        waiting = self.value(*arguments)
+        self.assertFalse(waiting["placed"])
+        self.assertIn("store", waiting["next"][0])
+        self.value("run", waiting["tab"], "localStorage.store = 1; "
+                   "setTimeout(() => { location.href = '/onsite/editor.html#/edit;projectId=12ab-34cd;'; }); 1")
+        while "/onsite/editor.html" not in self.value("tabs")[0]["url"]:
+            time.sleep(0.1)
+        result = self.value(*arguments)
+        self.assertEqual(result["tab"], waiting["tab"])
         self.assertTrue(result["placed"])
         self.assertTrue(any("ordering.md" in step for step in result["next"]))
         self.assertEqual(len(result["problems"]), 2)
@@ -115,6 +131,9 @@ class BrowserTest(unittest.TestCase):
             ["place", names, names, {"method": "state", "allowRectangles": ["b.png"]}],
             "preview",
         ])
+        second = self.value(*arguments)
+        self.assertTrue(second["placed"])
+        self.assertNotEqual(second["tab"], result["tab"])
 
     def test_refuses_unpacked_artwork(self):
         failed = self.call("place", str(self.layers((800, 800))), str(self.root / "vorschau.png"))

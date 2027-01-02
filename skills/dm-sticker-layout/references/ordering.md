@@ -10,10 +10,11 @@ For Express Freiform, follow **Jetzt loslegen** on the Express product page to i
 
 Use this after [placing a sheet with one command](editor.md#place-a-sheet-with-one-command). Each sheet waits in its own tab with **Vorschau** open. Do not click through the checkout yourself. Give the user these steps in their language, with the number of sheets and copies:
 
-1. In the dm window, check the picture and click **In den Warenkorb**. Repeat this in every tab, one sheet after the other.
-2. Open **Warenkorb** and check that every sheet is there once, as **Sticker Express-Abholung**, with the wanted number of copies.
-3. Click **Zur Kasse**, choose the dm store and check that the order still says Express. A delivery date means regular lab pickup: go back and do not order.
-4. Check the total, then order and pay. dm's confirmation has the pickup code for the photo station.
+1. In the dm window, check the picture and click **In den Warenkorb**. The basket opens by itself. With several sheets, repeat this in every tab, one after the other.
+2. In **Warenkorb**, check that every sheet is there once, as **Freiform Sticker Express-Abholung**, and set the number of copies under **Menge**.
+3. Click **Zur Kasse**. dm asks the user to sign in or register first.
+4. Before paying, check the store, the total and that the order still says Express. A delivery date means regular lab pickup: go back and do not order.
+5. Order and pay. dm's confirmation has the pickup code for the photo station.
 
 The drafts and the basket exist only in this window, so it must stay open until the order is done. Offer to help if a step looks different, based on what the user tells you. From here on, run no more `browser.mjs` commands.
 

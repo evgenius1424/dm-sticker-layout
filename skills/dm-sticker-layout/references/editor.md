@@ -8,12 +8,13 @@ Use this whenever you can run commands on the user's computer. Clean and pack fi
 node SKILL_DIR/scripts/browser.mjs place SHEETS/sheet-01-layers vorschau-01.png
 ```
 
-It opens a separate dm window, declines optional cookies, starts a new Express draft, uploads the layers, places them, puts back the artwork dm's background removal damaged, opens **Vorschau** and saves a picture of it. It adds nothing to the basket, and it does not need a store or a sign-in.
+It opens a separate dm window, declines optional cookies, starts a new Express draft, uploads the layers, places them, puts back the artwork dm's background removal damaged, opens **Vorschau** and saves a picture of it. It adds nothing to the basket and needs no sign-in.
 
 1. Tell the user that a separate dm window will open. It has its own empty profile, so it does not see their tabs or logins. It needs Node.js 22 or newer and Chrome, Edge, Brave or Chromium.
 2. Run the command. **Do not write your own browser code and do not click through dm's pages instead.** The command already contains every step.
-3. Read `problems`, then compare the saved picture with the sheet preview from the composer: every sticker complete, every letter readable, one separate magenta line around each, all inside the white sheet. `restored` in `artworkChecks` means that dm damaged a sticker and it is already repaired. See the [status table](#check-the-artwork-dm-shows).
-4. Tell the user that the sheet is ready in the open window, or name what is wrong. Then [hand over the checkout](ordering.md#finish-in-the-separate-dm-window).
+3. The first time, dm asks for a store and the command stops with that message. Ask the user to choose their store in the dm window and click **Übernehmen**, then run the same command again. dm remembers the store for the next sheets. Never skip this step by opening the editor address yourself: in a test the basket then broke.
+4. Read `problems`, then compare the saved picture with the sheet preview from the composer: every sticker complete, every letter readable, one separate magenta line around each, all inside the white sheet. `restored` in `artworkChecks` means that dm damaged a sticker and it is already repaired. See the [status table](#check-the-artwork-dm-shows).
+5. Tell the user that the sheet is ready in the open window, or name what is wrong. Then [hand over the checkout](ordering.md#finish-in-the-separate-dm-window).
 
 If the command fails:
 

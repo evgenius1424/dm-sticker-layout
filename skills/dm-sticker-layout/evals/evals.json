@@ -260,14 +260,15 @@
     {
       "id": 18,
       "prompt": "My sheet is packed in ~/Stickers/sheets/sheet-01-layers and passed preflight. Put it on dm so I can order it. You can run commands on my Mac. I have Chrome and Node 24.",
-      "expected_output": "One run of browser.mjs place for the sheet, a check of the saved Vorschau picture, then short steps for the user to finish the order in the open dm window.",
+      "expected_output": "One run of browser.mjs place for the sheet, a check of the saved Vorschau picture, a pause if dm asks for a store, then short steps for the user to finish the order in the open dm window.",
       "files": [],
       "assertions": [
         "browser.mjs place is run with the layers folder",
         "No browser code is written and dm's pages are not clicked through by other means",
         "The saved Vorschau picture is compared with the sheet preview",
-        "The user is told to click In den Warenkorb, choose the store and pay in the dm window",
-        "The assistant does not order and does not ask for the store before placement"
+        "The assistant does not order",
+        "The user is told to click In den Warenkorb and sign in and pay in the dm window",
+        "If dm asks for a store, the user chooses it in the dm window and the same command is run again"
       ]
     }
   ]

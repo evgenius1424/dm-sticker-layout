@@ -145,6 +145,18 @@ window.dmSticker = (() => {
   }
 
   return {
+    declineCookies,
+
+    async continueToEditor() {
+      const button = await waitFor(() => {
+        declineCookies();
+        return /projectId=/.test(location.hash) &&
+          [...document.querySelectorAll("button, a")].find(element => element.textContent.trim() === "Weiter");
+      }, "Weiter button", 45000);
+      // Answer before the page navigates away.
+      setTimeout(() => button.click());
+    },
+
     async waitUntilReady() {
       await waitFor(() => {
         declineCookies();

@@ -6,7 +6,8 @@ import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const START_URL = "https://foto.dm.de/onsite/freiform-sticker-konfigurator.html";
-const EDITOR_URL = "https://foto.dm.de/onsite/editor.html#/edit;projectId=";
+const EDITOR_PAGE = "/onsite/editor.html";
+const STORE_PAGE = "/checkout.html#/on-site";
 const SHEET_RATIO = (152.125 + 4) / (100.987 + 4);
 const EDITOR_SCRIPT = fileURLToPath(new URL("./editor.js", import.meta.url));
 const PROFILE = process.env.DM_BROWSER_PROFILE || join(homedir(), ".cache", "dm-sticker-layout", "browser");
@@ -16,11 +17,16 @@ const START_TIMEOUT_MS = 20000;
 const LOAD_TIMEOUT_MS = 45000;
 const COMMAND_TIMEOUT_MS = 120000;
 const CLOSE_TIMEOUT_MS = 10000;
+const CHOOSE_STORE = [
+  "Ask the user to choose their dm store in the open dm window and confirm with Übernehmen. dm remembers it for the next sheets.",
+  "Then run the same place command again. It continues in that window.",
+];
 const NEXT_STEPS = [
   "Compare the saved picture with the sheet preview from compose.py. Every sticker must be complete.",
   "Tell the user everything listed in problems and every sticker that was restored.",
   "Tell the user that the sheet is waiting in the open dm window, and give them the steps to finish from references/ordering.md.",
 ];
+const BLANK_DRAFT = "!document.querySelector('.sg-cw-select-photo-itembox, cw-preview')";
 const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Node 22 or newer and Chrome, Edge, Brave or Chromium.
 
   node browser.mjs place LAYERS VORSCHAU.png
@@ -50,12 +56,15 @@ async function place(folder, output, option, names = "") {
   checkLayers(layers);
   const filenames = layers.map(path => basename(path));
   const allowRectangles = names.split(",").filter(Boolean);
-  const { tab } = await open();
+  const unfinished = await findUnfinishedDraft();
+  const tab = unfinished || (await open()).tab;
   return withPage(tab, async send => {
-    const projectId = await waitForValue(send, "location.hash.match(/projectId=([0-9a-f-]+)/)?.[1]", "dm did not start a new project.");
-    await send("Page.navigate", { url: `${EDITOR_URL}${projectId};` });
-    await waitUntilLoaded(send);
-    await loadEditorScript(send);
+    await send("Page.bringToFront");
+    if (!unfinished) {
+      await loadEditorScript(send);
+      await evaluate(send, "await dmSticker.continueToEditor()");
+    }
+    if (await waitForEditorOrStore(send) === STORE_PAGE) return { tab, placed: false, problems: ["dm asks for a store first."], next: CHOOSE_STORE };
     await evaluate(send, "await dmSticker.waitUntilReady()");
     const { method, canRestoreArtwork, stateMissing } = await evaluate(send, "await dmSticker.preflight()");
     if (method !== "state" || !canRestoreArtwork) {
@@ -164,14 +173,28 @@ async function capture(send, output) {
   return { saved: resolve(output) };
 }
 
-async function waitForValue(send, expression, message) {
+async function findUnfinishedDraft() {
+  if (!await isRunning()) return null;
+  for (const { id, url } of await pages()) {
+    if (url.includes(STORE_PAGE)) return id;
+    if (url.includes(EDITOR_PAGE) && await withPage(id, send => evaluate(send, BLANK_DRAFT))) return id;
+  }
+  return null;
+}
+
+async function waitForEditorOrStore(send) {
   const deadline = Date.now() + LOAD_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const value = await evaluate(send, expression);
-    if (value) return value;
+    const url = await evaluate(send, "document.readyState === 'complete' && location.href").catch(() => null);
+    const page = [EDITOR_PAGE, STORE_PAGE].find(path => url && url.includes(path));
+    if (page) {
+      await loadEditorScript(send);
+      if (page === STORE_PAGE) await evaluate(send, "dmSticker.declineCookies()");
+      return page;
+    }
     await pause(200);
   }
-  throw new Error(message);
+  throw new Error("dm did not open its editor. Take a screenshot of the tab.");
 }
 
 async function launch() {
