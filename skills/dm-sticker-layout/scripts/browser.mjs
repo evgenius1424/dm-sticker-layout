@@ -13,6 +13,7 @@ const UPLOAD_INPUTS = [".panel-toolbar-button.ed-cw-file-select input[type=file]
 const START_TIMEOUT_MS = 20000;
 const LOAD_TIMEOUT_MS = 45000;
 const COMMAND_TIMEOUT_MS = 120000;
+const CLOSE_TIMEOUT_MS = 10000;
 const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Node 22 or newer and Chrome, Edge, Brave or Chromium.
 
   node browser.mjs open [URL]               open the window, or a new tab in it, and print the tab id
@@ -85,8 +86,16 @@ async function screenshot(id, output) {
 async function close() {
   if (!await isRunning()) return { closed: false };
   const { webSocketDebuggerUrl } = await request("/json/version");
-  await withSocket(webSocketDebuggerUrl, send => send("Browser.close"));
-  return { closed: true };
+  const pid = await withSocket(webSocketDebuggerUrl, async send => {
+    const { processInfo } = await send("SystemInfo.getProcessInfo");
+    await send("Browser.close");
+    return processInfo.find(({ type }) => type === "browser").id;
+  });
+  for (const signal of ["SIGTERM", "SIGKILL"]) {
+    if (await hasExited(pid)) return { closed: true };
+    process.kill(pid, signal);
+  }
+  return { closed: await hasExited(pid) };
 }
 
 async function launch() {
@@ -107,6 +116,19 @@ async function launch() {
     }
     await pause(200);
   }
+}
+
+async function hasExited(pid) {
+  const deadline = Date.now() + CLOSE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    await pause(100);
+  }
+  return false;
 }
 
 async function waitUntilLoaded(send) {

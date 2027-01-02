@@ -70,6 +70,8 @@ class BrowserTest(unittest.TestCase):
         self.assertEqual(failed.returncode, 1)
         self.assertIn("broken", failed.stderr)
         self.assertEqual(self.value("close"), {"closed": True})
+        running = subprocess.run(["pgrep", "-f", f"user-data-dir={self.root / 'profile'}"], capture_output=True, text=True)
+        self.assertEqual(running.stdout, "")
 
     def test_refuses_other_sites(self):
         for url in ("https://example.com/", "https://dm.de.example.com/", "file:///etc/hosts"):
