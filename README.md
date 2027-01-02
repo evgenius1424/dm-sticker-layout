@@ -83,7 +83,7 @@ Check the basket, pay at dm, and use the code from dm's confirmation at the phot
 
 - Python 3.9+ for the image cleanup, packing and rendering scripts. With [uv](https://docs.astral.sh/uv/) installed, their dependencies are set up automatically.
 - Node.js 22.20+ for the `npx skills` installer and for the helper that opens a separate Chrome, Edge, Brave or Chromium window for dm.
-- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation). dm's background removal often damages stickers, and the assistant can only repair them if it may run scripts on dm's page. Assistants that can run commands do this in the separate window, without a browser extension. If yours can't, [T3 Code](https://t3.codes) is an alternative.
+- A compatible AI assistant with access to local files, command execution and browser automation (for dm upload and checkout preparation). dm's background removal often damages stickers, and the assistant can only repair them if it may run scripts on dm's page. Assistants that can run commands do this in the separate window, without a browser extension. If yours can't, [Playwright MCP](https://github.com/microsoft/playwright-mcp), [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) and [T3 Code](https://t3.codes/download) are free alternatives.
 - Internet access for installation, uploads and checkout. Express Freiform must be available at your selected dm store.
 
 ## How it works

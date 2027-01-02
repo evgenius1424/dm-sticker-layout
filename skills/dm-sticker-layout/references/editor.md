@@ -44,7 +44,9 @@ Use this when you cannot run commands on the user's computer, or the separate wi
 
 - **ChatGPT desktop app**: **Settings → Browser → Developer mode → Enable full CDP access**, then approve `foto.dm.de` when asked. This gives deep access to the browser, so remind the user to turn it off afterwards. An administrator may have disabled it. ChatGPT cannot upload files in its built-in browser, so name the exact layer files for the user to add. See the [browser documentation](https://learn.chatgpt.com/docs/browser.md?surface=app).
 - **Claude**: connect [Claude in Chrome](https://code.claude.com/docs/en/chrome) (`claude --chrome` in Claude Code, `/chrome` to check the connection) and approve `foto.dm.de` when asked.
-- **Neither works**: recommend [T3 Code](https://t3.codes), a free app that runs Claude or Codex and has a browser preview that allows scripts. The user opens the same sheets there and asks for placement. Any other browser tool works too if it passes the preflight.
+- **Claude Code, Codex and other assistants that accept MCP servers**: [Playwright MCP](https://github.com/microsoft/playwright-mcp) (`claude mcp add playwright npx @playwright/mcp@latest` or `codex mcp add playwright npx "@playwright/mcp@latest"`) and [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) can both run scripts on a page and upload files, without a browser extension. Ask before installing one, because it lets the assistant control a browser. The user may have to restart the assistant. Playwright MCP only uploads files from the folder the assistant was started in.
+- **None of these**: [T3 Code](https://t3.codes/download) is a free app that runs Claude or Codex and has a browser preview that allows scripts.
+- Any other browser tool works if it passes the preflight.
 
 ### Continue without repair
 
