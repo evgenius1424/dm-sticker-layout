@@ -105,6 +105,7 @@ class BrowserTest(unittest.TestCase):
         picture = self.root / "vorschau.png"
         result = self.value("place", str(layers), str(picture), "--allow-rectangles", "b.png")
         self.assertTrue(result["placed"])
+        self.assertTrue(any("ordering.md" in step for step in result["next"]))
         self.assertEqual(len(result["problems"]), 2)
         self.assertIn("b.png: solid-background", result["problems"])
         self.assertTrue(picture.read_bytes().startswith(b"\x89PNG"))

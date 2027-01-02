@@ -16,6 +16,11 @@ const START_TIMEOUT_MS = 20000;
 const LOAD_TIMEOUT_MS = 45000;
 const COMMAND_TIMEOUT_MS = 120000;
 const CLOSE_TIMEOUT_MS = 10000;
+const NEXT_STEPS = [
+  "Compare the saved picture with the sheet preview from compose.py. Every sticker must be complete.",
+  "Tell the user everything listed in problems and every sticker that was restored.",
+  "Tell the user that the sheet is waiting in the open dm window, and give them the steps to finish from references/ordering.md.",
+];
 const USAGE = `Drive a separate Chrome window for dm's sticker editor. Needs Node 22 or newer and Chrome, Edge, Brave or Chromium.
 
   node browser.mjs place LAYERS VORSCHAU.png
@@ -59,7 +64,7 @@ async function place(folder, output, option, names = "") {
     await uploadFiles(send, layers);
     const sheet = await evaluate(send, `await dmSticker.placeSheet(${JSON.stringify(filenames)}, ${JSON.stringify({ method, allowRectangles })})`);
     await evaluate(send, "await dmSticker.openPreview()");
-    return { tab, placed: true, problems: sheetProblems(sheet), artworkChecks: sheet.artworkChecks, ...await capture(send, output) };
+    return { tab, placed: true, problems: sheetProblems(sheet), artworkChecks: sheet.artworkChecks, ...await capture(send, output), next: NEXT_STEPS };
   });
 }
 
